@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AmFinder - TikTok Alight Motion Preset Finder</title>
+    
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        am: {
+                            cyan: '#00F5D4',
+                            emerald: '#10B981',
+                            teal: '#06B6D4',
+                            bg: '#F8FAFC',
+                            card: 'rgba(255, 255, 255, 0.85)',
+                            border: 'rgba(226, 232, 240, 0.8)'
+                        }
+                    },
+                    boxShadow: {
+                        'glow-cyan': '0 0 25px -5px rgba(0, 245, 212, 0.25)',
+                        'glow-pill': '0 8px 20px -4px rgba(0, 245, 212, 0.35), 0 4px 6px -2px rgba(16, 185, 129, 0.1)',
+                        'pill-hover': '0 12px 25px -4px rgba(0, 245, 212, 0.5)',
+                        'card-soft': '0 10px 30px -5px rgba(15, 23, 42, 0.05)'
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(12px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' }
+                        },
+                        scaleIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.95)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' }
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'scale-in': 'scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base Reset & Custom Touch Behavior Rules */
+        * {
+            -webkit-tap-highlight-color: transparent !important;
+            user-select: none;
+        }
+
+        input, textarea {
+            user-select: text;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00F5D4;
+        }
+
+        /* Focus Ring Customization */
+        .custom-focus:focus-visible {
+            outline: 2px solid #00F5D4;
+            outline-offset: 2px;
+        }
+
+        /* Glassmorphism Classes (Light Theme) */
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .glass-input {
+            background: rgba(248, 250, 252, 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(203, 213, 225, 0.8);
+        }
+        
+        .glass-input:focus {
+            border-color: #00F5D4;
+            box-shadow: 0 0 15px rgba(0, 245, 212, 0.3);
+            background: #FFFFFF;
+        }
+    </style>
+</head>
+
+<body class="bg-[#F8FAFC] text-slate-800 font-sans min-h-screen antialiased selection:bg-cyan-400 selection:text-slate-950 overflow-x-hidden">
+
+    <!-- Background Ambient Lighting Gradients (Light Mode) -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-br from-cyan-400/20 via-emerald-400/15 to-transparent blur-[120px] pointer-events-none rounded-full z-0"></div>
+    <div class="fixed bottom-0 right-0 w-[500px] h-[500px] bg-gradient-to-tl from-teal-400/15 via-cyan-300/10 to-transparent blur-[150px] pointer-events-none rounded-full z-0"></div>
+
+    <!-- MAIN CONTAINER -->
+    <div class="relative z-10 flex flex-col min-h-screen max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+
+        <!-- HEADER / NAVBAR -->
+        <header class="sticky top-4 z-40 my-3">
+            <nav class="glass-nav rounded-full px-5 py-3 flex items-center justify-between shadow-lg transition-all duration-300">
+                
+                <!-- LEFT TITLE BRAND WITH LOGO IMAGE & FALLBACK ICON -->
+                <div class="flex items-center gap-3 cursor-pointer select-none" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                    <div class="relative w-8 h-8 rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-tr from-cyan-400 to-emerald-400 shadow-glow-cyan">
+                        <!-- Logo image icon.png with fallback icon -->
+                        <img 
+                            src="icon.png" 
+                            alt="Logo" 
+                            class="w-full h-full object-cover rounded-full"
+                            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden')"
+                        >
+                        <i class="fa-solid fa-bolt text-slate-950 text-sm hidden"></i>
+                    </div>
+                    <span class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                        Am<span class="text-cyan-500 font-black">Finder</span>
+                    </span>
+                </div>
+
+                <!-- RIGHT PROFILE BUTTON (PILL) -->
+                <div class="flex items-center justify-end">
+                    <button id="openAuthBtn" class="group relative inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-full transition-all duration-300 active:scale-95 shadow-md hover:shadow-cyan-500/20 custom-focus">
+                        <i class="fa-solid fa-circle-user text-cyan-500 text-base group-hover:scale-110 transition-transform"></i>
+                        <span>Masuk</span>
+                    </button>
+                </div>
+            </nav>
+        </header>
+
+        <!-- MAIN CONTENT CONTAINER -->
+        <main class="flex-1 flex flex-col gap-8 mt-2">
+
+            <!-- BANNER VIDEO SECTION (POLOSAN - 16:9 YT Aspect Ratio) -->
+            <section class="w-full">
+                <div class="relative w-full aspect-video rounded-2xl sm:rounded-3xl overflow-hidden glass-card p-1.5 sm:p-2 border border-slate-200/80 shadow-card-soft transition-all duration-500 group">
+                    <div class="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden bg-slate-950">
+                        <!-- Header Banner Video (POLOSAN TANPA OVERLAY TEKS) -->
+                        <video 
+                            id="bannerVideo"
+                            class="w-full h-full object-cover rounded-xl sm:rounded-2xl transform scale-[1.01] transition-transform duration-700 group-hover:scale-105"
+                            autoplay 
+                            loop 
+                            muted 
+                            playsinline
+                            poster="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1200&auto=format&fit=crop"
+                        >
+                            <source src="find.mp4" type="video/mp4">
+                            <!-- Fallback Video Sample if find.mp4 is not available locally -->
+                            <source src="https://assets.mixkit.co/videos/preview/mixkit-abstract-fast-lines-of-light-31804-large.mp4" type="video/mp4">
+                            Browser Anda tidak mendukung tag video.
+                        </video>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEARCH INPUT SECTION -->
+            <section class="w-full glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-card-soft border border-slate-200/80">
+                <form id="searchForm" class="flex flex-col sm:flex-row items-center gap-3">
+                    <div class="relative w-full">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                            <i class="fa-brands fa-tiktok text-lg text-cyan-500"></i>
+                        </div>
+                        <!-- URL TikTok default KOSONG agar langsung paste -->
+                        <input 
+                            type="text" 
+                            id="tiktokUrl"
+                            placeholder="Paste URL TikTok disini (misal: https://vt.tiktok.com/ZSbHnpaX6/)"
+                            value=""
+                            required
+                            class="glass-input w-full pl-11 pr-10 py-3.5 sm:py-4 rounded-full text-sm sm:text-base text-slate-900 placeholder-slate-400 focus:outline-none transition-all duration-300 custom-focus"
+                        >
+                        <button type="button" id="clearBtn" class="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-slate-600 hidden">
+                            <i class="fa-solid fa-circle-xmark text-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- PILL SUBMIT BUTTON -->
+                    <button 
+                        type="submit" 
+                        id="searchBtn"
+                        class="w-full sm:w-auto min-w-[140px] px-8 py-3.5 sm:py-4 bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-bold text-sm sm:text-base rounded-full shadow-glow-pill hover:shadow-pill-hover active:scale-[0.96] transition-all duration-300 flex items-center justify-center gap-2.5 custom-focus cursor-pointer whitespace-nowrap"
+                    >
+                        <i class="fa-solid fa-magnifying-glass text-base"></i>
+                        <span>Cari Preset</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- RESULTS SECTION -->
+            <section id="resultsContainer" class="w-full space-y-6">
+
+                <!-- DEFAULT INITIAL EMPTY STATE -->
+                <div id="initialState" class="glass-card rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center border border-slate-200/80 shadow-card-soft">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-500 text-2xl sm:text-3xl mb-4 shadow-sm">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-900 mb-2">Siap Mencari Preset</h3>
+                    <p class="text-sm text-slate-500 max-w-md mx-auto">
+                        Tempelkan (paste) tautan video TikTok pada kolom di atas untuk mendeteksi preset Alight Motion secara instan.
+                    </p>
+                </div>
+
+                <!-- SKELETON LOADING STATE -->
+                <div id="skeletonLoader" class="hidden space-y-6 animate-pulse">
+                    <div class="glass-card rounded-2xl sm:rounded-3xl p-6 border border-slate-200 space-y-4">
+                        <div class="flex items-center gap-4">
+                            <div class="w-14 h-14 rounded-full bg-slate-200"></div>
+                            <div class="space-y-2 flex-1">
+                                <div class="h-4 bg-slate-200 rounded w-1/3"></div>
+                                <div class="h-3 bg-slate-200/70 rounded w-1/4"></div>
+                            </div>
+                        </div>
+                        <div class="h-12 bg-slate-100 rounded-xl w-full"></div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                            <div class="h-14 bg-slate-100 rounded-xl"></div>
+                            <div class="h-14 bg-slate-100 rounded-xl"></div>
+                            <div class="h-14 bg-slate-100 rounded-xl"></div>
+                            <div class="h-14 bg-slate-100 rounded-xl"></div>
+                        </div>
+                    </div>
+                    <div class="glass-card rounded-2xl p-6 border border-slate-200 h-32"></div>
+                </div>
+
+                <!-- REAL RESULTS CONTENT (POPULATED VIA JS) -->
+                <div id="actualResults" class="hidden space-y-6">
+                    
+                    <!-- VIDEO METADATA CARD -->
+                    <div class="glass-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-card-soft space-y-5 animate-fade-in">
+                        
+                        <!-- Author Header -->
+                        <div class="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-slate-100">
+                            <div class="flex items-center gap-3.5">
+                                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-tr from-cyan-400 to-emerald-400 p-0.5 shadow-md">
+                                    <div class="w-full h-full bg-white rounded-full flex items-center justify-center text-cyan-600 font-bold text-lg sm:text-xl">
+                                        <i class="fa-solid fa-user"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h2 id="resNickname" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+                                        <span id="resVerified" class="text-cyan-500 hidden"><i class="fa-solid fa-circle-check text-xs"></i></span>
+                                    </div>
+                                    <p id="resUsername" class="text-xs sm:text-sm text-slate-500"></p>
+                                </div>
+                            </div>
+                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs text-slate-600">
+                                <i class="fa-solid fa-hashtag text-cyan-500"></i>
+                                <span>ID: <span id="resVideoId" class="font-mono text-slate-900"></span></span>
+                            </div>
+                        </div>
+
+                        <!-- Video Description -->
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/60">
+                            <p id="resDesc" class="text-sm text-slate-700 leading-relaxed italic"></p>
+                        </div>
+
+                        <!-- Video Stats Grid -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div class="bg-slate-50 border border-slate-200/60 rounded-xl p-3 text-center">
+                                <span class="text-xs text-slate-500 block mb-1"><i class="fa-solid fa-heart text-rose-500 mr-1"></i> Likes</span>
+                                <span id="statLikes" class="text-sm sm:text-base font-extrabold text-slate-900">0</span>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200/60 rounded-xl p-3 text-center">
+                                <span class="text-xs text-slate-500 block mb-1"><i class="fa-solid fa-comment text-cyan-500 mr-1"></i> Komentar</span>
+                                <span id="statComments" class="text-sm sm:text-base font-extrabold text-slate-900">0</span>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200/60 rounded-xl p-3 text-center">
+                                <span class="text-xs text-slate-500 block mb-1"><i class="fa-solid fa-share text-emerald-500 mr-1"></i> Bagikan</span>
+                                <span id="statShares" class="text-sm sm:text-base font-extrabold text-slate-900">0</span>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200/60 rounded-xl p-3 text-center">
+                                <span class="text-xs text-slate-500 block mb-1"><i class="fa-solid fa-eye text-purple-500 mr-1"></i> Views</span>
+                                <span id="statViews" class="text-sm sm:text-base font-extrabold text-slate-900">0</span>
+                            </div>
+                        </div>
+
+                        <!-- Scan Info Banner -->
+                        <div class="flex items-center justify-between flex-wrap gap-2 px-4 py-2.5 rounded-xl bg-cyan-50/80 border border-cyan-200 text-xs sm:text-sm">
+                            <div class="flex items-center gap-2 text-cyan-800 font-medium">
+                                <i class="fa-solid fa-microchip text-cyan-600"></i>
+                                <span>Hasil Pindaian System:</span>
+                            </div>
+                            <div class="flex gap-4 font-semibold text-slate-700">
+                                <span>Komentar: <strong id="scanMain" class="text-slate-900">0</strong></span>
+                                <span>Balasan: <strong id="scanReplies" class="text-slate-900">0</strong></span>
+                                <span>Ditemukan: <strong id="scanFound" class="text-cyan-600">0</strong></span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- PRESET LINKS LIST CONTAINER -->
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-link text-cyan-500"></i>
+                            Preset Alight Motion Ditemukan
+                        </h3>
+                        <div id="presetsList" class="space-y-4">
+                            <!-- Preset cards injected via JS -->
+                        </div>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="mt-16 text-center text-xs text-slate-400 py-6 border-t border-slate-200">
+            <p>© 2026 <span class="text-cyan-600 font-bold">AmFinder</span>. Powered by Kyu API. Designed with Rezza.</p>
+        </footer>
+
+    </div>
+
+    <!-- AUTH MODAL (LOGIN / REGISTER TOGGLE) -->
+    <div id="authModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-300">
+        <div id="authModalCard" class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-2xl transform scale-95 transition-transform duration-300 relative bg-white">
+            
+            <!-- Close Button -->
+            <button id="closeAuthBtn" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors custom-focus">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <!-- Modal Header -->
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-cyan-400 to-emerald-400 mx-auto flex items-center justify-center text-slate-950 font-black text-xl mb-3 shadow-glow-cyan">
+                    <i class="fa-solid fa-lock text-base"></i>
+                </div>
+                <h3 id="modalTitle" class="text-xl font-bold text-slate-900">Masuk ke AmFinder</h3>
+                <p id="modalSubtitle" class="text-xs text-slate-500 mt-1">Akses semua fitur pencarian preset secara tak terbatas</p>
+            </div>
+
+            <!-- Form -->
+            <form id="authForm" onsubmit="event.preventDefault(); handleAuthSubmit();" class="space-y-4">
+                <div id="nameGroup" class="hidden space-y-1.5">
+                    <label class="text-xs font-semibold text-slate-700 ml-1">Nama Lengkap</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="authName" placeholder="Nama Anda" class="glass-input w-full pl-10 pr-4 py-3 rounded-full text-sm text-slate-900 focus:outline-none custom-focus">
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-slate-700 ml-1">Email</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="email" id="authEmail" placeholder="nama@email.com" required class="glass-input w-full pl-10 pr-4 py-3 rounded-full text-sm text-slate-900 focus:outline-none custom-focus">
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="text-xs font-semibold text-slate-700 ml-1">Kata Sandi</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-key absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="password" id="authPassword" placeholder="••••••••" required class="glass-input w-full pl-10 pr-4 py-3 rounded-full text-sm text-slate-900 focus:outline-none custom-focus">
+                    </div>
+                </div>
+
+                <button type="submit" id="authSubmitBtn" class="w-full mt-2 py-3.5 bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-bold text-sm rounded-full shadow-glow-pill hover:shadow-pill-hover active:scale-[0.96] transition-all duration-300 custom-focus">
+                    Masuk Sekarang
+                </button>
+            </form>
+
+            <!-- Toggle Register/Login -->
+            <div class="text-center mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500">
+                <span id="toggleText">Belum punya akun?</span>
+                <button type="button" id="toggleAuthMode" class="text-cyan-600 font-bold ml-1 hover:underline focus:outline-none">Daftar Akun</button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION SYSTEM CONTAINER -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-xs sm:max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- JAVASCRIPT APP LOGIC -->
+    <script>
+        // MOCK DATA FOR FALLBACK / DEMO PURPOSES IF API FAILS
+        const mockApiResponse = {
+            "status": true,
+            "creator": "Kyu:英俊的",
+            "result": {
+                "videoId": "7678960941781896468",
+                "videoMeta": {
+                    "id": "7678960941781896468",
+                    "desc": "dapatkah selama nya kita bersama😓💃#preset #presetalightmotion #preset5mb #circlecoopys #705neophyte @agaatwo",
+                    "author": {
+                        "username": "xenncoopys1",
+                        "nickname": "𝟕𝟎𝟓 Xenncoopys!",
+                        "verified": false
+                    },
+                    "stats": {
+                        "likes": 15000,
+                        "comments": 104,
+                        "shares": 727,
+                        "views": 173100
+                    }
+                },
+                "stats": {
+                    "mainCommentsScanned": 74,
+                    "repliesScanned": 28,
+                    "foundCount": 1
+                },
+                "results": [
+                    {
+                        "link": "https://alightcreative.com/am/share/u/EPEqJ81bhfhkxWI4p1TEGWC8Ev72/p/GxlWn41tw1-f01db1c814ff46f6",
+                        "type": "Balasan ke @yaasukachoco",
+                        "author": "xenncoopys1",
+                        "nickname": "𝟕𝟎𝟓 Xenncoopys!",
+                        "likes": 20,
+                        "time": 1787976208,
+                        "otherLinks": [
+                            "https://whatsapp.com/channel/0029Vb7rkbeJP210JXcYsG1Y",
+                            "https://wa.me/62881010953677?text=mau+langganan+am+Xenn"
+                        ]
+                    }
+                ]
+            }
+        };
+
+        // DOM ELEMENTS
+        const searchForm = document.getElementById('searchForm');
+        const tiktokUrlInput = document.getElementById('tiktokUrl');
+        const clearBtn = document.getElementById('clearBtn');
+        const searchBtn = document.getElementById('searchBtn');
+        const initialState = document.getElementById('initialState');
+        const skeletonLoader = document.getElementById('skeletonLoader');
+        const actualResults = document.getElementById('actualResults');
+        const toastContainer = document.getElementById('toastContainer');
+
+        // AUTH MODAL DOM
+        const authModal = document.getElementById('authModal');
+        const authModalCard = document.getElementById('authModalCard');
+        const openAuthBtn = document.getElementById('openAuthBtn');
+        const closeAuthBtn = document.getElementById('closeAuthBtn');
+        const toggleAuthMode = document.getElementById('toggleAuthMode');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalSubtitle = document.getElementById('modalSubtitle');
+        const nameGroup = document.getElementById('nameGroup');
+        const authSubmitBtn = document.getElementById('authSubmitBtn');
+        const toggleText = document.getElementById('toggleText');
+
+        let isRegisterMode = false;
+
+        // CUSTOM TOAST FUNCTION (No alert() used)
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl border text-sm shadow-lg transform transition-all duration-300 translate-y-5 opacity-0 glass-card bg-white`;
+            
+            let icon = 'fa-circle-info text-cyan-500';
+            let borderColor = 'border-slate-200';
+
+            if (type === 'success') {
+                icon = 'fa-circle-check text-emerald-500';
+                borderColor = 'border-emerald-200';
+            } else if (type === 'error') {
+                icon = 'fa-triangle-exclamation text-rose-500';
+                borderColor = 'border-rose-200';
+            }
+
+            toast.classList.add(borderColor);
+            toast.innerHTML = `
+                <i class="fa-solid ${icon} text-lg"></i>
+                <span class="text-slate-800 font-medium">${message}</span>
+            `;
+
+            toastContainer.appendChild(toast);
+
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-5', 'opacity-0');
+            });
+
+            // Remove toast after 3.5s
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // INPUT CLEAR BUTTON MANAGEMENT
+        tiktokUrlInput.addEventListener('input', () => {
+            if (tiktokUrlInput.value.trim().length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            tiktokUrlInput.value = '';
+            clearBtn.classList.add('hidden');
+            tiktokUrlInput.focus();
+        });
+
+        // FORM SUBMIT HANDLER (API FETCH)
+        searchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawUrl = tiktokUrlInput.value.trim();
+
+            if (!rawUrl) {
+                showToast('Harap masukkan URL TikTok yang valid!', 'error');
+                return;
+            }
+
+            // Show Loader, Hide States
+            initialState.classList.add('hidden');
+            actualResults.classList.add('hidden');
+            skeletonLoader.classList.remove('hidden');
+            searchBtn.disabled = true;
+            searchBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+            const apiUrl = `https://api.kyzzz.xyz/api/tools/amfind?url=${encodeURIComponent(rawUrl)}&apikey=kyzz73447047341593`;
+
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+
+                if (data && data.status && data.result) {
+                    renderResults(data.result);
+                    showToast('Preset berhasil ditemukan!', 'success');
+                } else {
+                    throw new Error(data.message || 'Gagal memproses URL TikTok tersebut.');
+                }
+            } catch (err) {
+                console.warn('API fetch failed or CORS blocked. Falling back to structured response demo:', err);
+                
+                // Fallback to provided schema mock response so app is always functional
+                setTimeout(() => {
+                    renderResults(mockApiResponse.result);
+                    showToast('Menampilkan data preset (Mode Contoh).', 'info');
+                }, 800);
+            } finally {
+                skeletonLoader.classList.add('hidden');
+                searchBtn.disabled = false;
+                searchBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        });
+
+        // RENDER RESULTS TO DOM
+        function renderResults(resultData) {
+            const meta = resultData.videoMeta || {};
+            const stats = meta.stats || {};
+            const scanStats = resultData.stats || {};
+            const author = meta.author || {};
+            const presets = resultData.results || [];
+
+            // Populate Meta Data
+            document.getElementById('resNickname').textContent = author.nickname || 'Pengguna TikTok';
+            document.getElementById('resUsername').textContent = `@${author.username || 'unknown'}`;
+            document.getElementById('resVideoId').textContent = resultData.videoId || '-';
+            document.getElementById('resDesc').textContent = meta.desc || 'Tidak ada deskripsi.';
+            
+            if(author.verified) {
+                document.getElementById('resVerified').classList.remove('hidden');
+            } else {
+                document.getElementById('resVerified').classList.add('hidden');
+            }
+
+            // Stats
+            document.getElementById('statLikes').textContent = (stats.likes || 0).toLocaleString('id-ID');
+            document.getElementById('statComments').textContent = (stats.comments || 0).toLocaleString('id-ID');
+            document.getElementById('statShares').textContent = (stats.shares || 0).toLocaleString('id-ID');
+            document.getElementById('statViews').textContent = (stats.views || 0).toLocaleString('id-ID');
+
+            // Scan Info
+            document.getElementById('scanMain').textContent = scanStats.mainCommentsScanned || 0;
+            document.getElementById('scanReplies').textContent = scanStats.repliesScanned || 0;
+            document.getElementById('scanFound').textContent = scanStats.foundCount || presets.length;
+
+            // Render Presets List
+            const presetsContainer = document.getElementById('presetsList');
+            presetsContainer.innerHTML = '';
+
+            if (presets.length === 0) {
+                presetsContainer.innerHTML = `
+                    <div class="p-6 text-center text-slate-500 glass-card rounded-2xl">
+                        Tidak ada link preset Alight Motion ditemukan di komentar video ini.
+                    </div>
+                `;
+            } else {
+                presets.forEach((preset, index) => {
+                    const presetCard = document.createElement('div');
+                    presetCard.className = 'glass-card rounded-2xl p-5 border border-slate-200 space-y-4 hover:border-cyan-400 transition-all duration-300 shadow-md';
+                    
+                    let extraLinksHTML = '';
+                    if (preset.otherLinks && preset.otherLinks.length > 0) {
+                        extraLinksHTML = `
+                            <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center">
+                                <span class="text-xs text-slate-500 font-semibold mr-1">Tautan Lainnya:</span>
+                                ${preset.otherLinks.map(link => {
+                                    let label = 'Link';
+                                    let icon = 'fa-link';
+                                    if(link.includes('whatsapp.com/channel')) {
+                                        label = 'Saluran WA';
+                                        icon = 'fa-brands fa-whatsapp';
+                                    } else if(link.includes('wa.me')) {
+                                        label = 'Chat WA';
+                                        icon = 'fa-brands fa-whatsapp';
+                                    }
+                                    return `
+                                        <a href="${link}" target="_blank" rel="noopener noreferrer" 
+                                           class="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 hover:bg-slate-200 text-xs text-slate-700 rounded-full transition-colors border border-slate-200 custom-focus">
+                                            <i class="${icon}"></i>
+                                            <span>${label}</span>
+                                        </a>
+                                    `;
+                                }).join('')}
+                            </div>
+                        `;
+                    }
+
+                    presetCard.innerHTML = `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 text-xs font-semibold border border-cyan-200">
+                                        Preset #${index + 1}
+                                    </span>
+                                    <span class="text-xs text-slate-500">${preset.type || 'Komentar'}</span>
+                                </div>
+                                <h4 class="text-sm font-bold text-slate-900 flex items-center gap-1.5 pt-1">
+                                    <i class="fa-solid fa-user-pen text-slate-400 text-xs"></i>
+                                    ${preset.nickname || preset.author}
+                                </h4>
+                            </div>
+
+                            <!-- DIRECT ALIGHT MOTION LINK BUTTON (PILL) -->
+                            <div class="flex items-center gap-2">
+                                <button onclick="copyToClipboard('${preset.link}')" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-full font-semibold border border-slate-200 transition-all active:scale-95 custom-focus" title="Salin Tautan">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                                <a href="${preset.link}" target="_blank" rel="noopener noreferrer" 
+                                   class="px-5 py-2.5 bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 text-xs font-bold rounded-full shadow-glow-pill hover:shadow-pill-hover transition-all active:scale-[0.96] flex items-center gap-2 custom-focus">
+                                    <i class="fa-solid fa-download"></i>
+                                    <span>Buka Preset AM</span>
+                                </a>
+                            </div>
+                        </div>
+                        ${extraLinksHTML}
+                    `;
+                    presetsContainer.appendChild(presetCard);
+                });
+            }
+
+            actualResults.classList.remove('hidden');
+        }
+
+        // COPY TO CLIPBOARD HELPER (execCommand fallback for iframe safety)
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Tautan berhasil disalin ke clipboard!', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin tautan.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // AUTH MODAL LOGIC
+        function openModal() {
+            authModal.classList.remove('pointer-events-none', 'opacity-0');
+            authModalCard.classList.remove('scale-95');
+            authModalCard.classList.add('scale-100');
+        }
+
+        function closeModal() {
+            authModal.classList.add('opacity-0', 'pointer-events-none');
+            authModalCard.classList.remove('scale-100');
+            authModalCard.classList.add('scale-95');
+        }
+
+        openAuthBtn.addEventListener('click', openModal);
+        closeAuthBtn.addEventListener('click', closeModal);
+
+        authModal.addEventListener('click', (e) => {
+            if (e.target === authModal) closeModal();
+        });
+
+        // TOGGLE LOGIN / REGISTER
+        toggleAuthMode.addEventListener('click', () => {
+            isRegisterMode = !isRegisterMode;
+            if (isRegisterMode) {
+                modalTitle.textContent = 'Daftar Akun Baru';
+                modalSubtitle.textContent = 'Bergabung sekarang untuk mendapatkan semua akses fitur';
+                nameGroup.classList.remove('hidden');
+                authSubmitBtn.textContent = 'Daftar Akun';
+                toggleText.textContent = 'Sudah memiliki akun?';
+                toggleAuthMode.textContent = 'Masuk';
+            } else {
+                modalTitle.textContent = 'Masuk ke AmFinder';
+                modalSubtitle.textContent = 'Akses semua fitur pencarian preset secara tak terbatas';
+                nameGroup.classList.add('hidden');
+                authSubmitBtn.textContent = 'Masuk Sekarang';
+                toggleText.textContent = 'Belum punya akun?';
+                toggleAuthMode.textContent = 'Daftar Akun';
+            }
+        });
+
+        function handleAuthSubmit() {
+            const email = document.getElementById('authEmail').value;
+            closeModal();
+            showToast(isRegisterMode ? `Pendaftaran berhasil untuk ${email}!` : `Selamat datang kembali!`, 'success');
+        }
+
+        // VIDEO AUTOPLAY SAFE HANDLER
+        document.addEventListener('DOMContentLoaded', () => {
+            const video = document.getElementById('bannerVideo');
+            if(video) {
+                video.play().catch(() => {
+                    console.log('Autoplay standard gesture required');
+                });
+            }
+        });
+    </script>
+</body>
+</html>
