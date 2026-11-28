@@ -9,7 +9,8 @@ const STORAGE_KEYS = {
   SESSION: 'haloplus_session_v1',
   ONBOARDED: 'haloplus_onboarded_v1',
   CUSTOM_GROUPS: 'haloplus_groups_v1',
-  ACCOUNT_SLOTS: 'haloplus_account_slots_v1' // { slot1: {...}, slot2: {...} | null }
+  ACCOUNT_SLOTS: 'haloplus_account_slots_v1', // { slot1: {...}, slot2: {...} | null }
+  BLOCKED_CONTACTS: 'haloplus_blocked_v1'
 };
 
 // State Aplikasi
@@ -19,6 +20,7 @@ const state = {
   animationsEnabled: true,
   isAddingSlot2: false,
   activeChatPartner: null,   // { name, avatar, bio }
+  selectedOutsideContact: null, // kontak yang ditekan di luar room chat
   replyingToMessage: null,   // { id, sender_name, preview }
   selectedMessageForDelete: null, // objek pesan yang ditekan lama
   pendingMedia: null,        // { type: 'image' | 'video', dataUrl, name }
@@ -26,6 +28,8 @@ const state = {
   users: [],                 // Dari tabel halo_users
   messages: [],              // Dari tabel halo_messages
   statuses: [],              // Dari tabel halo_statuses
+  blockedByMe: [],           // daftar nama yang diblokir oleh akun aktif
+  blockedMeBy: [],           // daftar nama yang memblokir akun aktif
   profile: {
     id: null,
     username: '',
@@ -48,7 +52,7 @@ const iconMoon = document.getElementById('icon-moon');
 const searchInput = document.getElementById('global-search-input');
 const clearSearchBtn = document.getElementById('clear-search-btn');
 
-// ================= STYLE ANIMASI REPLY & HAPUS KE ATAS =================
+// ================= STYLE ANIMASI REPLY, HAPUS KE ATAS & BLOKIR =================
 (function injectDynamicChatStyles() {
   if (document.getElementById('haloplus-dynamic-chat-styles')) return;
   const st = document.createElement('style');
@@ -63,6 +67,10 @@ const clearSearchBtn = document.getElementById('clear-search-btn');
     .chat-bubble-selected {
       outline: 2px solid #2563EB;
       box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+    }
+    .outside-contact-selected {
+      outline: 2px solid #ef4444;
+      background-color: rgba(254, 226, 226, 0.45) !important;
     }
     @keyframes flyUpDelete {
       0% {
@@ -86,6 +94,39 @@ const clearSearchBtn = document.getElementById('clear-search-btn');
       animation: flyUpDelete 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
       overflow: hidden;
       pointer-events: none;
+    }
+    @keyframes blockBadgePop {
+      0% {
+        opacity: 0;
+        transform: scale(0.4) rotate(-25deg);
+      }
+      65% {
+        opacity: 1;
+        transform: scale(1.22) rotate(6deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+    .block-icon-anim {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      animation: blockBadgePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes blockedBannerPulse {
+      0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .blocked-room-banner-anim {
+      animation: blockedBannerPulse 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
   `;
   document.head.appendChild(st);
@@ -161,8 +202,56 @@ function closeDropdown() {
   menuDropdown.classList.add('dropdown-hidden');
 }
 
+function syncMenuDotsButtonState() {
+  if (!menuDotsBtn) return;
+  if (state.selectedOutsideContact) {
+    menuDotsBtn.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-600', 'dark:text-rose-400');
+    menuDotsBtn.setAttribute('title', `Aksi kontak: ${state.selectedOutsideContact}`);
+  } else {
+    menuDotsBtn.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-600', 'dark:text-rose-400');
+    menuDotsBtn.setAttribute('title', 'Menu');
+  }
+}
+
+function injectContactActionItemsIntoDropdown() {
+  if (!menuDropdown) return;
+  let actionBox = document.getElementById('outside-contact-menu-actions');
+  if (!actionBox) {
+    actionBox = document.createElement('div');
+    actionBox.id = 'outside-contact-menu-actions';
+    actionBox.className = 'border-b border-slate-100 dark:border-slate-700/80 pb-1.5 mb-1.5';
+    menuDropdown.prepend(actionBox);
+  }
+
+  if (!state.selectedOutsideContact) {
+    actionBox.classList.add('hidden');
+    actionBox.innerHTML = '';
+    return;
+  }
+
+  const target = state.selectedOutsideContact;
+  const alreadyBlocked = isContactBlockedByMe(target);
+  actionBox.classList.remove('hidden');
+  actionBox.innerHTML = `
+    <div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 truncate">
+      Kontak: ${escapeHTML(target)}
+    </div>
+    <button type="button" onclick="closeDropdown(); toggleBlockContact('${escapeHTML(target)}');"
+      class="w-full text-left px-3.5 py-2 text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition-colors">
+      <span>🚫</span>
+      <span>${alreadyBlocked ? 'Buka Blokir Kontak' : 'Blokir Kontak'}</span>
+    </button>
+    <button type="button" onclick="closeDropdown(); deleteConversationWithContact('${escapeHTML(target)}');"
+      class="w-full text-left px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition-colors">
+      <span>🗑️</span>
+      <span>Hapus Pesan</span>
+    </button>
+  `;
+}
+
 menuDotsBtn.addEventListener('click', (e) => {
   e.stopPropagation();
+  injectContactActionItemsIntoDropdown();
   const isHidden = menuDropdown.classList.contains('dropdown-hidden');
   if (isHidden) {
     menuDropdown.classList.remove('dropdown-hidden');
@@ -176,11 +265,17 @@ document.addEventListener('click', (e) => {
   if (!menuDropdown.contains(e.target) && !menuDotsBtn.contains(e.target)) {
     closeDropdown();
   }
+  if (!e.target.closest('.outside-contact-card') && !menuDropdown.contains(e.target) && !menuDotsBtn.contains(e.target)) {
+    if (state.selectedOutsideContact) {
+      clearOutsideContactSelection();
+    }
+  }
 });
 
 // ================= 5. NAVIGASI LIQUID GLASS & SLIDE HALAMAN =================
 function switchTab(index) {
   state.currentTab = index;
+  clearOutsideContactSelection();
   pagesTrack.style.transform = `translateX(-${index * 25}%)`;
   liquidPill.style.transform = `translateX(${index * 100}%)`;
 
@@ -288,6 +383,69 @@ function renderAvatarHTML(name, avatarData, sizeClass = 'w-11 h-11 text-sm') {
   return `<div class="${sizeClass} rounded-full bg-blue-600 text-white font-bold flex items-center justify-center shrink-0">${getInitials(name)}</div>`;
 }
 
+// ================= HELPER BLOKIR KONTAK (LOKAL + SINKRON PESAN HALO_BLOCK) =================
+const BLOCK_PREFIX = '[[HALO_BLOCK_STATE:';
+
+function loadBlockedMapFromLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.BLOCKED_CONTACTS) || '{}');
+    const myName = getMyName();
+    state.blockedByMe = Array.isArray(raw[myName]) ? raw[myName] : [];
+  } catch (_) {
+    state.blockedByMe = [];
+  }
+}
+
+function saveBlockedMapToLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.BLOCKED_CONTACTS) || '{}');
+    const myName = getMyName();
+    raw[myName] = state.blockedByMe;
+    localStorage.setItem(STORAGE_KEYS.BLOCKED_CONTACTS, JSON.stringify(raw));
+  } catch (_) {}
+}
+
+function syncBlockStatesFromMessages() {
+  const myName = getMyName();
+  const byMeSet = new Set(state.blockedByMe);
+  const meBlockedBySet = new Set();
+
+  state.messages.forEach(m => {
+    if (m.msg_type === 'system_block' && typeof m.content === 'string' && m.content.startsWith(BLOCK_PREFIX)) {
+      const endIdx = m.content.indexOf(']]');
+      if (endIdx !== -1) {
+        try {
+          const payload = JSON.parse(m.content.slice(BLOCK_PREFIX.length, endIdx));
+          if (m.sender_name === myName && payload.target) {
+            if (payload.blocked) byMeSet.add(payload.target);
+            else byMeSet.delete(payload.target);
+          } else if (m.receiver_name === myName && payload.target === myName) {
+            if (payload.blocked) meBlockedBySet.add(m.sender_name);
+            else meBlockedBySet.delete(m.sender_name);
+          }
+        } catch (_) {}
+      }
+    }
+  });
+
+  state.blockedByMe = Array.from(byMeSet);
+  state.blockedMeBy = Array.from(meBlockedBySet);
+  saveBlockedMapToLocal();
+}
+
+function isContactBlockedByMe(partnerName) {
+  return state.blockedByMe.includes(partnerName);
+}
+
+function isBlockedByPartner(partnerName) {
+  return state.blockedMeBy.includes(partnerName);
+}
+
+function renderBlockedBadgeHTML(anim = true) {
+  const animCls = anim && state.animationsEnabled ? 'block-icon-anim' : '';
+  return `<span class="${animCls} inline-flex items-center justify-center px-1.5 py-0.5 ml-1 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 text-[10.5px] font-bold" title="Diblokir">🚫</span>`;
+}
+
 // ================= 8. ALUR AWAL: INTRO -> LOGIN/REGISTER -> STEP 2 PROFIL -> STEP 3 LOADING (15 DETIK) =================
 let introTimer = null;
 let loadingInterval = null;
@@ -301,6 +459,7 @@ function initOnboardingFlow() {
     try {
       const parsed = JSON.parse(savedSession);
       state.profile = { ...state.profile, ...parsed };
+      loadBlockedMapFromLocal();
       saveActiveToSlot1(state.profile);
       overlay.classList.add('hidden');
       syncProfileUI();
@@ -395,6 +554,8 @@ function finalizeAuthenticatedUser(userData) {
     setAccountSlots(slots);
     state.isAddingSlot2 = false;
     state.profile = accObj;
+    loadBlockedMapFromLocal();
+    syncBlockStatesFromMessages();
     localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(accObj));
     localStorage.setItem(STORAGE_KEYS.ONBOARDED, 'true');
     document.getElementById('onboarding-overlay').classList.add('hidden');
@@ -405,6 +566,8 @@ function finalizeAuthenticatedUser(userData) {
   }
 
   state.profile = accObj;
+  loadBlockedMapFromLocal();
+  syncBlockStatesFromMessages();
   saveActiveToSlot1(accObj);
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(accObj));
   showStep2ProfileSetup();
@@ -660,6 +823,8 @@ function switchToAccountSlot(slotNumber) {
   if (!targetAcc) return;
 
   state.profile = { ...targetAcc };
+  loadBlockedMapFromLocal();
+  syncBlockStatesFromMessages();
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
   syncProfileUI();
   renderChatList(searchInput.value.trim().toLowerCase());
@@ -765,22 +930,33 @@ async function startSupabaseRealtimeAndLoad() {
     .channel('halo-realtime-channel')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_messages' }, async (payload) => {
       if (payload.eventType === 'DELETE' && payload.old?.id) {
-        const el = document.querySelector(`[data-msg-id="${payload.old.id}"]`);
-        if (el) {
-          el.classList.add('msg-deleting-up');
-          setTimeout(async () => {
-            await fetchMessages();
-            if (state.activeChatPartner) renderRoomMessages();
-          }, 420);
-          return;
+        state.messages = state.messages.filter(m => String(m.id) !== String(payload.old.id));
+        if (state.selectedMessageForDelete && String(state.selectedMessageForDelete.id) === String(payload.old.id)) {
+          clearSelectionAndTrash();
         }
+        syncBlockStatesFromMessages();
+        renderChatList(searchInput.value.trim().toLowerCase());
+        if (state.activeChatPartner) {
+          renderRoomMessages();
+        }
+        return;
       }
       await fetchMessages();
       if (state.activeChatPartner) {
         renderRoomMessages();
       }
     })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_statuses' }, async () => {
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_statuses' }, async (payload) => {
+      if (payload.eventType === 'DELETE' && payload.old?.id) {
+        state.statuses = state.statuses.filter(s => String(s.id) !== String(payload.old.id));
+        renderStatusList();
+        const modalTitle = document.getElementById('modal-title')?.textContent || '';
+        const modalEl = document.getElementById('custom-modal');
+        if (modalEl && !modalEl.classList.contains('hidden') && modalTitle.startsWith('Status •')) {
+          closeModal();
+        }
+        return;
+      }
       await fetchStatuses();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_users' }, async () => {
@@ -806,6 +982,7 @@ async function fetchMessages() {
     .order('created_at', { ascending: true });
 
   state.messages = data || [];
+  syncBlockStatesFromMessages();
   renderChatList(searchInput.value.trim().toLowerCase());
 }
 
@@ -819,13 +996,16 @@ async function fetchStatuses() {
   renderStatusList();
 }
 
-// ================= 10. DAFTAR CHATAN, CENTANG, REPLY GESER & HAPUS (LOGO SAMPAH KANAN ATAS) =================
+// ================= 10. DAFTAR CHATAN, CENTANG/BLOKIR, REPLY GESER & HAPUS =================
 function getMyName() {
   return state.profile.display_name || state.profile.username || 'Saya';
 }
 
 function renderCheckmarkHTML(msg, myName) {
-  if (msg.sender_name !== myName) return '';
+  if (msg.sender_name !== myName || msg.msg_type === 'system_block') return '';
+  if (isContactBlockedByMe(msg.receiver_name)) {
+    return renderBlockedBadgeHTML(true);
+  }
   if (msg.is_read) {
     return `<span class="check-read text-[11px] ml-1" title="Sudah dibaca">✓✓</span>`;
   }
@@ -846,6 +1026,84 @@ async function markMessagesAsReadInRoom(partnerName) {
     .in('id', ids);
 }
 
+function clearOutsideContactSelection() {
+  state.selectedOutsideContact = null;
+  document.querySelectorAll('.outside-contact-selected').forEach(el => el.classList.remove('outside-contact-selected'));
+  syncMenuDotsButtonState();
+  injectContactActionItemsIntoDropdown();
+}
+
+function selectOutsideContact(contactName, cardEl) {
+  if (state.selectedOutsideContact === contactName) {
+    clearOutsideContactSelection();
+    return;
+  }
+  clearOutsideContactSelection();
+  state.selectedOutsideContact = contactName;
+  if (cardEl) cardEl.classList.add('outside-contact-selected');
+  syncMenuDotsButtonState();
+  injectContactActionItemsIntoDropdown();
+  showToast(`Kontak "${contactName}" dipilih • Ketuk titik tiga (⋮)`, 'info');
+}
+
+async function toggleBlockContact(contactName) {
+  const myName = getMyName();
+  const currentlyBlocked = isContactBlockedByMe(contactName);
+  const nextBlocked = !currentlyBlocked;
+
+  if (nextBlocked) {
+    if (!state.blockedByMe.includes(contactName)) {
+      state.blockedByMe.push(contactName);
+    }
+  } else {
+    state.blockedByMe = state.blockedByMe.filter(n => n !== contactName);
+  }
+  saveBlockedMapToLocal();
+
+  await sbClient.from('halo_messages').insert([{
+    sender_name: myName,
+    receiver_name: contactName,
+    msg_type: 'system_block',
+    content: `${BLOCK_PREFIX}${JSON.stringify({ target: contactName, blocked: nextBlocked })}]`,
+    is_read: false
+  }]);
+
+  clearOutsideContactSelection();
+  await fetchMessages();
+  if (state.activeChatPartner && state.activeChatPartner.name === contactName) {
+    renderRoomMessages();
+  }
+  showToast(
+    nextBlocked ? `Kontak "${contactName}" diblokir` : `Blokir "${contactName}" dibuka`,
+    nextBlocked ? 'info' : 'success'
+  );
+}
+
+async function deleteConversationWithContact(contactName) {
+  const myName = getMyName();
+  const relatedMsgs = state.messages.filter(
+    m => (m.sender_name === myName && m.receiver_name === contactName) ||
+         (m.sender_name === contactName && m.receiver_name === myName)
+  );
+
+  if (relatedMsgs.length) {
+    const ids = relatedMsgs.map(m => m.id);
+    await sbClient.from('halo_messages').delete().in('id', ids);
+  }
+
+  state.messages = state.messages.filter(
+    m => !((m.sender_name === myName && m.receiver_name === contactName) ||
+           (m.sender_name === contactName && m.receiver_name === myName))
+  );
+
+  clearOutsideContactSelection();
+  renderChatList(searchInput.value.trim().toLowerCase());
+  if (state.activeChatPartner && state.activeChatPartner.name === contactName) {
+    renderRoomMessages();
+  }
+  showToast(`Pesan dengan "${contactName}" dihapus`, 'success');
+}
+
 function renderChatList(filterQuery = '') {
   const myName = getMyName();
   const emptyState = document.getElementById('empty-chat-state');
@@ -855,18 +1113,30 @@ function renderChatList(filterQuery = '') {
   const partnerMap = new Map();
 
   state.messages.forEach(msg => {
+    if (msg.msg_type === 'system_block') return;
     if (msg.sender_name === myName || msg.receiver_name === myName) {
       const partner = msg.sender_name === myName ? msg.receiver_name : msg.sender_name;
       const previewText =
         msg.msg_type === 'image' ? '📷 Foto' :
         msg.msg_type === 'video' ? '🎥 Video' :
-        msg.content;
+        parseMessagePayload(msg.content).body;
 
       partnerMap.set(partner, {
         name: partner,
         lastMsg: `${msg.sender_name === myName ? 'Anda: ' : ''}${previewText}`,
         time: formatTime(msg.created_at),
         lastRawMsg: msg
+      });
+    }
+  });
+
+  state.blockedByMe.forEach(blockedName => {
+    if (!partnerMap.has(blockedName)) {
+      partnerMap.set(blockedName, {
+        name: blockedName,
+        lastMsg: 'Kontak diblokir',
+        time: '',
+        lastRawMsg: { sender_name: myName, receiver_name: blockedName, is_read: false }
       });
     }
   });
@@ -890,13 +1160,17 @@ function renderChatList(filterQuery = '') {
   container.innerHTML = threads.map(th => {
     const u = state.users.find(x => (x.display_name || x.username) === th.name);
     const checkBadge = renderCheckmarkHTML(th.lastRawMsg, myName);
+    const isSelected = state.selectedOutsideContact === th.name;
+    const escapedName = escapeHTML(th.name);
+
     return `
-      <div onclick="openChatRoom(${JSON.stringify(th.name).replace(/"/g, '&quot;')})"
-        class="ripple-btn cursor-pointer flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 hover:bg-blue-50/80 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/70 transition-all animate-enter">
+      <div data-outside-contact="${escapedName}"
+        onclick="clearOutsideContactSelection(); openChatRoom(${JSON.stringify(th.name).replace(/"/g, '&quot;')})"
+        class="outside-contact-card ripple-btn cursor-pointer flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 hover:bg-blue-50/80 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/70 transition-all animate-enter ${isSelected ? 'outside-contact-selected' : ''}">
         ${renderAvatarHTML(th.name, u?.avatar_data || '', 'w-11 h-11 text-sm')}
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between">
-            <h4 class="font-bold text-[14.5px] text-slate-900 dark:text-white truncate">${escapeHTML(th.name)}</h4>
+            <h4 class="font-bold text-[14.5px] text-slate-900 dark:text-white truncate">${escapedName}</h4>
             <span class="text-[11px] text-blue-600 dark:text-sky-400 font-medium">${escapeHTML(th.time)}</span>
           </div>
           <p class="text-[12.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5 flex items-center">
@@ -906,13 +1180,59 @@ function renderChatList(filterQuery = '') {
       </div>
     `;
   }).join('');
+
+  attachOutsideContactPressListeners();
+}
+
+function attachOutsideContactPressListeners() {
+  const cards = document.querySelectorAll('.outside-contact-card');
+  cards.forEach(card => {
+    const contactName = card.dataset.outsideContact;
+    let pressTimer = null;
+    let longPressed = false;
+
+    const begin = () => {
+      longPressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        selectOutsideContact(contactName, card);
+      }, 450);
+    };
+
+    const cancel = () => {
+      clearTimeout(pressTimer);
+    };
+
+    card.addEventListener('touchstart', begin, { passive: true });
+    card.addEventListener('touchend', (e) => {
+      cancel();
+      if (longPressed) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    });
+    card.addEventListener('touchmove', cancel, { passive: true });
+
+    card.addEventListener('mousedown', (e) => {
+      if (e.button === 0) begin();
+    });
+    card.addEventListener('mouseup', cancel);
+    card.addEventListener('mouseleave', cancel);
+
+    card.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      selectOutsideContact(contactName, card);
+    });
+  });
 }
 
 function ensureRoomTrashAndReplyUI() {
   const roomView = document.getElementById('chat-room-view');
   if (!roomView) return;
 
-  // Logo sampah di kanan atas header room chat (muncul saat pesan kita ditekan)
+  // Logo sampah di kanan atas header room chat (tetap tampil selama pesan dipilih)
   const headerRight = roomView.querySelector('.sticky .flex.items-center.gap-1') || roomView.firstElementChild?.querySelector('.flex.items-center.gap-1');
   if (headerRight && !document.getElementById('room-trash-btn')) {
     const trashBtn = document.createElement('button');
@@ -928,6 +1248,15 @@ function ensureRoomTrashAndReplyUI() {
       </svg>
     `;
     headerRight.prepend(trashBtn);
+  }
+
+  const trashBtn = document.getElementById('room-trash-btn');
+  if (trashBtn) {
+    if (state.selectedMessageForDelete) {
+      trashBtn.classList.remove('hidden');
+    } else {
+      trashBtn.classList.add('hidden');
+    }
   }
 
   // Bar preview balasan di atas form input
@@ -946,6 +1275,19 @@ function ensureRoomTrashAndReplyUI() {
       </button>
     `;
     formEl.parentNode.insertBefore(replyBar, formEl);
+  }
+
+  // Banner blokir jika akun aktif diblokir oleh lawan bicara
+  const container = document.getElementById('room-messages-container');
+  if (container && !document.getElementById('room-blocked-by-partner-banner')) {
+    const banner = document.createElement('div');
+    banner.id = 'room-blocked-by-partner-banner';
+    banner.className = 'hidden my-3 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-center blocked-room-banner-anim';
+    banner.innerHTML = `
+      <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-rose-600 text-white flex items-center justify-center text-lg font-bold shadow-sm">🚫</div>
+      <p id="room-blocked-by-partner-text" class="text-[13px] font-bold text-rose-700 dark:text-rose-300"></p>
+    `;
+    container.parentNode.insertBefore(banner, container.nextSibling);
   }
 }
 
@@ -966,11 +1308,11 @@ function selectMyMessageForDelete(msgId) {
     return;
   }
 
-  clearSelectionAndTrash();
   state.selectedMessageForDelete = msg;
   const trashBtn = document.getElementById('room-trash-btn');
   if (trashBtn) trashBtn.classList.remove('hidden');
 
+  document.querySelectorAll('.chat-bubble-selected').forEach(el => el.classList.remove('chat-bubble-selected'));
   const bubble = document.querySelector(`[data-msg-id="${msg.id}"] .chat-bubble-box`);
   if (bubble) bubble.classList.add('chat-bubble-selected');
   showToast('Pesan dipilih • Ketuk logo sampah di kanan atas', 'info');
@@ -985,7 +1327,7 @@ function promptDeleteSelectedMessage() {
       Hapus pesan ini untuk semua orang? Pesan akan menghilang ke atas.
     </p>
     <div class="flex items-center justify-end gap-2">
-      <button type="button" onclick="closeModal(); clearSelectionAndTrash();"
+      <button type="button" onclick="closeModal();"
         class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[12.5px] font-semibold">
         Batal
       </button>
@@ -1028,12 +1370,12 @@ async function confirmDeleteMessageForEveryone(msgId) {
 
 function setReplyToMessage(msgId) {
   const msg = state.messages.find(m => String(m.id) === String(msgId));
-  if (!msg) return;
+  if (!msg || msg.msg_type === 'system_block') return;
 
   const preview =
     msg.msg_type === 'image' ? '📷 Foto' :
     msg.msg_type === 'video' ? '🎥 Video' :
-    msg.content;
+    parseMessagePayload(msg.content).body;
 
   state.replyingToMessage = {
     id: msg.id,
@@ -1102,7 +1444,6 @@ function attachMessageGestures() {
       if (Math.abs(dx) > 10) {
         clearTimeout(longPressTimer);
       }
-      // Bisa digeser ke kanan maupun ke kiri (maks 56px)
       currentX = Math.max(-56, Math.min(56, dx));
       row.style.transform = `translateX(${currentX}px)`;
     };
@@ -1152,6 +1493,7 @@ function attachMessageGestures() {
 }
 
 async function openChatRoom(partnerName) {
+  clearOutsideContactSelection();
   const userObj = state.users.find(u => (u.display_name || u.username) === partnerName);
   state.activeChatPartner = {
     name: partnerName,
@@ -1183,17 +1525,24 @@ function closeChatRoom() {
 
 function showRoomInfoModal() {
   if (!state.activeChatPartner) return;
+  const pName = state.activeChatPartner.name;
+  const blockedByMe = isContactBlockedByMe(pName);
+
   openModal('Info Kontak', `
     <div class="flex items-center gap-3 mb-3">
-      ${renderAvatarHTML(state.activeChatPartner.name, state.activeChatPartner.avatar, 'w-12 h-12 text-sm')}
+      ${renderAvatarHTML(pName, state.activeChatPartner.avatar, 'w-12 h-12 text-sm')}
       <div>
-        <h4 class="font-bold text-[15px] text-slate-900 dark:text-white">${escapeHTML(state.activeChatPartner.name)}</h4>
+        <h4 class="font-bold text-[15px] text-slate-900 dark:text-white">${escapeHTML(pName)}</h4>
         <p class="text-[12px] text-slate-500 dark:text-slate-400">${escapeHTML(state.activeChatPartner.bio)}</p>
       </div>
     </div>
-    <p class="text-[12px] text-slate-500 dark:text-slate-400">
-      <span class="check-unread font-bold">✓</span> Belum dibaca • <span class="check-read">✓✓</span> Sudah dibaca
+    <p class="text-[12px] text-slate-500 dark:text-slate-400 mb-3">
+      <span class="check-unread font-bold">✓</span> Belum dibaca • <span class="check-read">✓✓</span> Sudah dibaca • <span>🚫</span> Diblokir
     </p>
+    <button type="button" onclick="closeModal(); toggleBlockContact('${escapeHTML(pName)}');"
+      class="w-full py-2 rounded-xl ${blockedByMe ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'} text-[12.5px] font-bold">
+      ${blockedByMe ? 'Buka Blokir Kontak' : 'Blokir Kontak'}
+    </button>
   `);
 }
 
@@ -1239,10 +1588,15 @@ async function sendRoomMessage(e) {
   e.preventDefault();
   if (!state.activeChatPartner) return;
 
+  const receiverName = state.activeChatPartner.name;
+  if (isBlockedByPartner(receiverName)) {
+    showToast(`Kamu telah diblokir oleh ${receiverName}`, 'info');
+    return;
+  }
+
   const input = document.getElementById('room-message-input');
   const textVal = input.value.trim();
   const myName = getMyName();
-  const receiverName = state.activeChatPartner.name;
 
   if (!textVal && !state.pendingMedia) return;
 
@@ -1294,14 +1648,45 @@ function renderRoomMessages() {
   const myName = getMyName();
   const partnerName = state.activeChatPartner.name;
   const container = document.getElementById('room-messages-container');
+  const blockedBanner = document.getElementById('room-blocked-by-partner-banner');
+  const blockedBannerText = document.getElementById('room-blocked-by-partner-text');
+  const formEl = document.getElementById('chat-room-view')?.querySelector('form[onsubmit*="sendRoomMessage"]');
+  const msgInput = document.getElementById('room-message-input');
+
+  const amIBlocked = isBlockedByPartner(partnerName);
+  if (blockedBanner && blockedBannerText) {
+    if (amIBlocked) {
+      blockedBanner.classList.remove('hidden');
+      blockedBannerText.textContent = `🚫 Kamu telah diblokir oleh ${partnerName}. Kamu tidak dapat mengirim pesan ke pengguna ini.`;
+    } else {
+      blockedBanner.classList.add('hidden');
+    }
+  }
+
+  if (formEl && msgInput) {
+    if (amIBlocked) {
+      msgInput.disabled = true;
+      msgInput.placeholder = `Diblokir oleh ${partnerName}`;
+      formEl.classList.add('opacity-50', 'pointer-events-none');
+    } else {
+      msgInput.disabled = false;
+      msgInput.placeholder = 'Ketik pesan...';
+      formEl.classList.remove('opacity-50', 'pointer-events-none');
+    }
+  }
 
   const conv = state.messages.filter(m =>
-    (m.sender_name === myName && m.receiver_name === partnerName) ||
-    (m.sender_name === partnerName && (m.receiver_name === myName || m.receiver_name.startsWith('GRUP:')))
+    m.msg_type !== 'system_block' &&
+    ((m.sender_name === myName && m.receiver_name === partnerName) ||
+     (m.sender_name === partnerName && (m.receiver_name === myName || m.receiver_name.startsWith('GRUP:'))))
   );
 
   if (conv.length === 0) {
-    container.innerHTML = `<p class="text-center text-[11.5px] text-slate-400 py-8">Belum ada pesan di ruang ini. Geser pesan ke kiri/kanan untuk balas!</p>`;
+    container.innerHTML = `<p class="text-center text-[11.5px] text-slate-400 py-8">${
+      amIBlocked
+        ? `🚫 Kamu telah diblokir oleh ${escapeHTML(partnerName)}`
+        : 'Belum ada pesan di ruang ini. Geser pesan ke kiri/kanan untuk balas!'
+    }</p>`;
     return;
   }
 
@@ -1330,9 +1715,11 @@ function renderRoomMessages() {
       : '';
 
     const checkIcon = isMine
-      ? (m.is_read
-          ? `<span class="check-read text-[11px] ml-1" title="Sudah dibaca">✓✓</span>`
-          : `<span class="check-unread text-[11px] font-bold ml-1" title="Belum dibaca">✓</span>`)
+      ? (isContactBlockedByMe(partnerName)
+          ? renderBlockedBadgeHTML(true)
+          : (m.is_read
+              ? `<span class="check-read text-[11px] ml-1" title="Sudah dibaca">✓✓</span>`
+              : `<span class="check-unread text-[11px] font-bold ml-1" title="Belum dibaca">✓</span>`))
       : '';
 
     const selectedClass = state.selectedMessageForDelete && String(state.selectedMessageForDelete.id) === String(m.id)
@@ -1428,6 +1815,11 @@ async function handleCreateChat(e) {
   const msg = document.getElementById('new-chat-msg').value.trim();
   if (!targetName || !msg) return;
 
+  if (isBlockedByPartner(targetName)) {
+    showToast(`Kamu telah diblokir oleh ${targetName}`, 'info');
+    return;
+  }
+
   const { error } = await sbClient.from('halo_messages').insert([{
     sender_name: getMyName(),
     receiver_name: targetName,
@@ -1448,6 +1840,7 @@ async function handleCreateChat(e) {
 }
 
 function openGroupChatRoom(groupName) {
+  clearOutsideContactSelection();
   state.activeChatPartner = {
     name: groupName,
     avatar: '',
@@ -1461,6 +1854,16 @@ function openGroupChatRoom(groupName) {
   document.getElementById('room-contact-name').textContent = groupName;
   document.getElementById('room-contact-avatar').textContent = getInitials(groupName);
   document.getElementById('chat-room-view').classList.remove('hidden');
+
+  const blockedBanner = document.getElementById('room-blocked-by-partner-banner');
+  if (blockedBanner) blockedBanner.classList.add('hidden');
+  const msgInput = document.getElementById('room-message-input');
+  const formEl = document.getElementById('chat-room-view')?.querySelector('form[onsubmit*="sendRoomMessage"]');
+  if (msgInput && formEl) {
+    msgInput.disabled = false;
+    msgInput.placeholder = 'Ketik pesan...';
+    formEl.classList.remove('opacity-50', 'pointer-events-none');
+  }
 
   const container = document.getElementById('room-messages-container');
   const groupMsgs = state.messages.filter(m => m.receiver_name === `GRUP:${groupName}`);
@@ -1544,7 +1947,7 @@ function handleCreateGroup(e) {
   showToast(`Grup "${gName}" berhasil dibuat`, 'success');
 }
 
-// ================= 12. STATUS (TEKS, FOTO, VIDEO) & STATUS VIEWER (TETAP DI HALAMAN STATUS) =================
+// ================= 12. STATUS (TEKS, FOTO, VIDEO), HAPUS REALTIME & STATUS VIEWER =================
 function openNewStatusModal() {
   state.pendingStatusMedia = null;
   openModal('Buat Status (Teks / Foto / Video)', `
@@ -1616,13 +2019,42 @@ async function handlePostStatus(e) {
   state.pendingStatusMedia = null;
   document.getElementById('my-status-subtitle').textContent = `Baru saja • ${caption || (media.type === 'video' ? 'Video' : 'Foto')}`;
   closeModal();
-  switchTab(1); // Tetap berada di dalam halaman Status seperti Status WA
+  switchTab(1);
   await fetchStatuses();
   showToast('Status dibagikan ke semua pengguna!', 'success');
 }
 
+async function deleteStatusRealtime(statusId, fromViewer = false, ev = null) {
+  if (ev) ev.stopPropagation();
+
+  const { error } = await sbClient
+    .from('halo_statuses')
+    .delete()
+    .eq('id', statusId);
+
+  if (error) {
+    showToast(`Gagal menghapus status: ${error.message}`, 'info');
+    return;
+  }
+
+  state.statuses = state.statuses.filter(s => String(s.id) !== String(statusId));
+  renderStatusList();
+
+  const myName = getMyName();
+  const remainingMine = state.statuses.filter(s => s.author_name === myName);
+  const subEl = document.getElementById('my-status-subtitle');
+  if (subEl && remainingMine.length === 0) {
+    subEl.textContent = 'Ketuk untuk menambah status';
+  }
+
+  if (fromViewer) closeModal();
+  showToast('Status dihapus untuk semua pengguna', 'success');
+}
+
 function renderStatusList() {
   const list = document.getElementById('status-list');
+  const myName = getMyName();
+
   if (!state.statuses.length) {
     list.innerHTML = `<p class="text-[12.5px] text-slate-400 dark:text-slate-500 text-center py-6">Belum ada status dari pengguna. Jadilah yang pertama!</p>`;
     return;
@@ -1630,8 +2062,11 @@ function renderStatusList() {
 
   list.innerHTML = state.statuses.map(st => {
     const tag = st.status_type === 'video' ? '🎥 Video' : st.status_type === 'image' ? '📷 Foto' : '💬 Teks';
+    const isMine = st.author_name === myName;
+    const escapedId = escapeHTML(st.id);
+
     return `
-      <div onclick="openStatusViewer('${escapeHTML(st.id)}')"
+      <div onclick="openStatusViewer('${escapedId}')"
         class="ripple-btn cursor-pointer flex items-center gap-3 p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
         <div class="p-[2px] rounded-full bg-gradient-to-tr from-blue-600 via-sky-400 to-emerald-500 shrink-0">
           <div class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 p-[2px]">
@@ -1642,7 +2077,15 @@ function renderStatusList() {
           <h4 class="font-semibold text-[14px] text-slate-800 dark:text-white truncate">${escapeHTML(st.author_name)}</h4>
           <p class="text-[12px] text-slate-500 dark:text-slate-400 truncate">${tag} • ${formatTime(st.created_at)}</p>
         </div>
-        <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-50 dark:bg-slate-800 text-blue-600 dark:text-sky-400">Lihat</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${isMine ? `
+            <button type="button" onclick="deleteStatusRealtime('${escapedId}', false, event)" title="Hapus Status"
+              class="w-7 h-7 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs font-bold transition-colors">
+              🗑️
+            </button>
+          ` : ''}
+          <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-50 dark:bg-slate-800 text-blue-600 dark:text-sky-400">Lihat</span>
+        </div>
       </div>
     `;
   }).join('');
@@ -1675,8 +2118,19 @@ function openStatusViewer(statusId) {
     `;
   }
 
+  const deleteBtnHTML = st.author_name === getMyName()
+    ? `<div class="mt-3 flex justify-center">
+         <button type="button" onclick="deleteStatusRealtime('${escapeHTML(st.id)}', true)"
+           class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-bold flex items-center gap-1.5">
+           <span>🗑️</span>
+           <span>Hapus Status</span>
+         </button>
+       </div>`
+    : '';
+
   openModal(`Status • ${escapeHTML(st.author_name)}`, `
     ${viewerBody}
+    ${deleteBtnHTML}
     <p class="text-[11px] text-slate-400 text-center mt-3">${formatTime(st.created_at)}</p>
   `);
 }
