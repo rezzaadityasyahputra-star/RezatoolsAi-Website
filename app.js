@@ -4,11 +4,12 @@ const SUPABASE_KEY = 'sb_publishable_qMTAYjMOjv0rJdkryqsj1w_h0xCzmd3';
 
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// Kunci localStorage (sekali login saja & profil setup selesai)
+// Kunci localStorage (sekali login saja, profil setup selesai & 2 slot akun)
 const STORAGE_KEYS = {
   SESSION: 'haloplus_session_v1',
   ONBOARDED: 'haloplus_onboarded_v1',
-  CUSTOM_GROUPS: 'haloplus_groups_v1'
+  CUSTOM_GROUPS: 'haloplus_groups_v1',
+  ACCOUNT_SLOTS: 'haloplus_account_slots_v1' // { slot1: {...}, slot2: {...} | null }
 };
 
 // State Aplikasi
@@ -16,6 +17,7 @@ const state = {
   currentTab: 0,
   isDark: false,
   animationsEnabled: true,
+  isAddingSlot2: false,
   activeChatPartner: null, // { name, avatar, bio }
   pendingMedia: null,    // { type: 'image' | 'video', dataUrl, name }
   pendingStatusMedia: null, // { type: 'image' | 'video', dataUrl }
@@ -250,11 +252,11 @@ function initOnboardingFlow() {
   const isOnboarded = localStorage.getItem(STORAGE_KEYS.ONBOARDED) === 'true';
   const overlay = document.getElementById('onboarding-overlay');
 
-  // Jika sudah login & sudah menyelesaikan onboarding sebelumnya -> langsung masuk aplikasi (sekali login saja)
   if (savedSession && isOnboarded) {
     try {
       const parsed = JSON.parse(savedSession);
       state.profile = { ...state.profile, ...parsed };
+      saveActiveToSlot1(state.profile);
       overlay.classList.add('hidden');
       syncProfileUI();
       startSupabaseRealtimeAndLoad();
@@ -264,7 +266,6 @@ function initOnboardingFlow() {
     }
   }
 
-  // Tampilkan Step 0: Intro Logo Halo+
   overlay.classList.remove('hidden');
   document.getElementById('step-intro').classList.remove('hidden');
   document.getElementById('step-auth').classList.add('hidden');
@@ -279,13 +280,28 @@ function initOnboardingFlow() {
   }, 1800);
 }
 
-function showAuthStep() {
+function showAuthStep(fromSlot2 = false) {
   clearTimeout(introTimer);
+  state.isAddingSlot2 = Boolean(fromSlot2);
+  document.getElementById('onboarding-overlay').classList.remove('hidden');
+  document.getElementById('onboarding-overlay').classList.remove('opacity-0');
   document.getElementById('step-intro').classList.add('hidden');
   document.getElementById('step-profile-setup').classList.add('hidden');
   document.getElementById('step-loading').classList.add('hidden');
   document.getElementById('step-auth').classList.remove('hidden');
+
+  const cancelBtn = document.getElementById('cancel-slot2-login-btn');
+  if (cancelBtn) {
+    if (state.isAddingSlot2) cancelBtn.classList.remove('hidden');
+    else cancelBtn.classList.add('hidden');
+  }
+
   setAuthMode('login');
+}
+
+function cancelSlot2Login() {
+  state.isAddingSlot2 = false;
+  document.getElementById('onboarding-overlay').classList.add('hidden');
 }
 
 function setAuthMode(mode) {
@@ -304,7 +320,7 @@ function setAuthMode(mode) {
     regForm.classList.add('hidden');
     tabLogin.className = 'py-2 rounded-xl text-[13px] font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-sm transition-all';
     tabReg.className = 'py-2 rounded-xl text-[13px] font-semibold text-slate-500 dark:text-slate-400 transition-all';
-    heading.textContent = 'Masuk ke Halo+';
+    heading.textContent = state.isAddingSlot2 ? 'Login Akun Slot 2' : 'Masuk ke Halo+';
     subheading.textContent = 'Gunakan nama dan password akunmu';
   } else {
     loginForm.classList.add('hidden');
@@ -314,6 +330,39 @@ function setAuthMode(mode) {
     heading.textContent = 'Buat Akun Halo+';
     subheading.textContent = 'Isi nama, password, dan konfirmasi password';
   }
+}
+
+function finalizeAuthenticatedUser(userData) {
+  const accObj = {
+    id: userData.id,
+    username: userData.username,
+    display_name: userData.display_name || userData.username,
+    bio: userData.bio || 'Tersedia • Terhubung di Halo+',
+    avatar_data: userData.avatar_data || ''
+  };
+
+  if (state.isAddingSlot2) {
+    const slots = getAccountSlots();
+    if (!slots.slot1 && state.profile.username) {
+      slots.slot1 = { ...state.profile };
+    }
+    slots.slot2 = accObj;
+    setAccountSlots(slots);
+    state.isAddingSlot2 = false;
+    state.profile = accObj;
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(accObj));
+    localStorage.setItem(STORAGE_KEYS.ONBOARDED, 'true');
+    document.getElementById('onboarding-overlay').classList.add('hidden');
+    syncProfileUI();
+    renderChatList(searchInput.value.trim().toLowerCase());
+    showToast(`Akun Slot 2 (${accObj.display_name}) ditambahkan & aktif!`, 'success');
+    return;
+  }
+
+  state.profile = accObj;
+  saveActiveToSlot1(accObj);
+  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(accObj));
+  showStep2ProfileSetup();
 }
 
 async function handleLoginSubmit(e) {
@@ -337,15 +386,7 @@ async function handleLoginSubmit(e) {
       return;
     }
 
-    state.profile = {
-      id: data.id,
-      username: data.username,
-      display_name: data.display_name || data.username,
-      bio: data.bio || 'Tersedia • Terhubung di Halo+',
-      avatar_data: data.avatar_data || ''
-    };
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
-    showStep2ProfileSetup();
+    finalizeAuthenticatedUser(data);
   } catch (err) {
     errEl.textContent = `Gagal login: ${err.message || 'Periksa koneksi Supabase'}`;
     errEl.classList.remove('hidden');
@@ -367,11 +408,13 @@ async function handleRegisterSubmit(e) {
   }
 
   try {
-    const { data: existing } = await sbClient
+    const { data: existing, error: checkErr } = await sbClient
       .from('halo_users')
       .select('id')
       .ilike('username', nameInput)
       .maybeSingle();
+
+    if (checkErr) throw checkErr;
 
     if (existing) {
       errEl.textContent = 'Nama akun sudah terdaftar. Silakan gunakan nama lain atau login.';
@@ -393,22 +436,13 @@ async function handleRegisterSubmit(e) {
 
     if (error) throw error;
 
-    state.profile = {
-      id: data.id,
-      username: data.username,
-      display_name: data.display_name,
-      bio: data.bio,
-      avatar_data: data.avatar_data || ''
-    };
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
-    showStep2ProfileSetup();
+    finalizeAuthenticatedUser(data);
   } catch (err) {
     errEl.textContent = `Gagal membuat akun: ${err.message || 'Coba lagi'}`;
     errEl.classList.remove('hidden');
   }
 }
 
-// STEP 2: Masukan nama, di atas nama ada profil bisa diganti di galeri
 function showStep2ProfileSetup() {
   document.getElementById('step-auth').classList.add('hidden');
   document.getElementById('step-profile-setup').classList.remove('hidden');
@@ -459,6 +493,7 @@ async function completeStep2ToStep3() {
   }
 
   state.profile.display_name = newName;
+  saveActiveToSlot1(state.profile);
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
 
   if (state.profile.id) {
@@ -474,7 +509,6 @@ async function completeStep2ToStep3() {
   showStep3Loading15Seconds();
 }
 
-// STEP 3: Loading memuat selesai sekitar 15 detik sekali login sajah
 function showStep3Loading15Seconds() {
   document.getElementById('step-profile-setup').classList.add('hidden');
   document.getElementById('step-loading').classList.remove('hidden');
@@ -485,7 +519,6 @@ function showStep3Loading15Seconds() {
   const label = document.getElementById('loading-percent-label');
   const statusText = document.getElementById('loading-status-text');
 
-  // Mulai muat data Supabase di latar belakang
   startSupabaseRealtimeAndLoad();
 
   clearInterval(loadingInterval);
@@ -534,6 +567,107 @@ function logoutAccount() {
   initOnboardingFlow();
 }
 
+// ================= 8B. 2 SLOT AKUN DI PROFILE =================
+function getAccountSlots() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.ACCOUNT_SLOTS) || '{}');
+    return {
+      slot1: raw.slot1 || null,
+      slot2: raw.slot2 || null
+    };
+  } catch (_) {
+    return { slot1: null, slot2: null };
+  }
+}
+
+function setAccountSlots(slots) {
+  localStorage.setItem(STORAGE_KEYS.ACCOUNT_SLOTS, JSON.stringify(slots));
+  renderAccountSlotsUI();
+}
+
+function saveActiveToSlot1(acc) {
+  if (!acc || !acc.username) return;
+  const slots = getAccountSlots();
+  // Jika akun ini adalah slot2, update slot2; kalau bukan, update slot1
+  if (slots.slot2 && slots.slot2.username === acc.username) {
+    slots.slot2 = { ...acc };
+  } else {
+    slots.slot1 = { ...acc };
+  }
+  setAccountSlots(slots);
+}
+
+function openAddAccountSlot2Login() {
+  showAuthStep(true);
+}
+
+function handleSlot2Click() {
+  const slots = getAccountSlots();
+  if (!slots.slot2) {
+    openAddAccountSlot2Login();
+    return;
+  }
+  switchToAccountSlot(2);
+}
+
+function switchToAccountSlot(slotNumber) {
+  const slots = getAccountSlots();
+  const targetAcc = slotNumber === 2 ? slots.slot2 : slots.slot1;
+  if (!targetAcc) return;
+
+  state.profile = { ...targetAcc };
+  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
+  syncProfileUI();
+  renderChatList(searchInput.value.trim().toLowerCase());
+  showToast(`Berpindah ke akun: ${state.profile.display_name || state.profile.username}`, 'success');
+}
+
+function renderAccountSlotsUI() {
+  const slots = getAccountSlots();
+  const activeAcc = slots.slot1 || state.profile;
+  const slot1Card = document.getElementById('account-slot-1');
+  const slot2Card = document.getElementById('account-slot-2');
+  if (!slot1Card || !slot2Card) return;
+
+  const isSlot2Active = slots.slot2 && state.profile.username === slots.slot2.username;
+
+  if (activeAcc && (activeAcc.display_name || activeAcc.username)) {
+    const name1 = activeAcc.display_name || activeAcc.username;
+    document.getElementById('slot1-name').textContent = name1;
+    document.getElementById('slot1-sub').textContent = !isSlot2Active ? 'Sedang aktif' : 'Ketuk untuk pindah';
+    document.getElementById('slot1-avatar').innerHTML = activeAcc.avatar_data
+      ? `<img src="${activeAcc.avatar_data}" class="w-full h-full object-cover" />`
+      : getInitials(name1);
+  }
+
+  if (slots.slot2) {
+    const name2 = slots.slot2.display_name || slots.slot2.username;
+    document.getElementById('slot2-badge').textContent = isSlot2Active ? 'Slot 2 • Aktif' : 'Slot 2 • Terisi';
+    document.getElementById('slot2-badge').className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+    document.getElementById('slot2-name').textContent = name2;
+    document.getElementById('slot2-name').className = 'text-[12.5px] font-bold text-slate-900 dark:text-white truncate';
+    document.getElementById('slot2-sub').textContent = isSlot2Active ? 'Sedang aktif' : 'Ketuk untuk pindah';
+    document.getElementById('slot2-avatar').innerHTML = slots.slot2.avatar_data
+      ? `<img src="${slots.slot2.avatar_data}" class="w-full h-full object-cover" />`
+      : getInitials(name2);
+    slot2Card.className = isSlot2Active
+      ? 'cursor-pointer p-3 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border-2 border-emerald-500/70 transition-all'
+      : 'cursor-pointer p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-emerald-500/40 hover:border-emerald-500 transition-all';
+  } else {
+    document.getElementById('slot2-badge').textContent = 'Slot 2 • Kosong';
+    document.getElementById('slot2-badge').className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+    document.getElementById('slot2-name').textContent = 'Belum ada akun';
+    document.getElementById('slot2-name').className = 'text-[12.5px] font-semibold text-slate-500 dark:text-slate-400 truncate';
+    document.getElementById('slot2-sub').textContent = 'Ketuk untuk login';
+    document.getElementById('slot2-avatar').textContent = '+';
+    slot2Card.className = 'cursor-pointer p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 transition-all';
+  }
+
+  slot1Card.className = !isSlot2Active
+    ? 'cursor-pointer p-3 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border-2 border-blue-500/70 transition-all'
+    : 'cursor-pointer p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition-all';
+}
+
 // ================= 9. SINKRONISASI PROFIL & SUPABASE REALTIME =================
 function syncProfileUI() {
   const displayName = state.profile.display_name || state.profile.username || 'Pengguna Halo+';
@@ -552,6 +686,25 @@ function syncProfileUI() {
     avatarBox.textContent = ini;
     statusAvatarBox.textContent = ini;
   }
+
+  renderAccountSlotsUI();
+}
+
+async function handleProfileAvatarChange(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    state.profile.avatar_data = reader.result;
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
+    saveActiveToSlot1(state.profile);
+    if (state.profile.id) {
+      await sbClient.from('halo_users').update({ avatar_data: state.profile.avatar_data }).eq('id', state.profile.id);
+    }
+    syncProfileUI();
+    showToast('Foto profil berhasil diganti!', 'success');
+  };
+  reader.readAsDataURL(file);
 }
 
 async function startSupabaseRealtimeAndLoad() {
@@ -562,7 +715,6 @@ async function startSupabaseRealtimeAndLoad() {
   ]);
   loadCustomGroups();
 
-  // Hindari duplikasi channel
   sbClient.removeAllChannels();
 
   sbClient
@@ -612,9 +764,31 @@ async function fetchStatuses() {
   renderStatusList();
 }
 
-// ================= 10. DAFTAR CHATAN & ROOM CHAT FULL =================
+// ================= 10. DAFTAR CHATAN, CENTANG & ROOM CHAT FULL =================
 function getMyName() {
   return state.profile.display_name || state.profile.username || 'Saya';
+}
+
+function renderCheckmarkHTML(msg, myName) {
+  if (msg.sender_name !== myName) return '';
+  if (msg.is_read) {
+    return `<span class="check-read text-[11px] ml-1" title="Sudah dibaca">✓✓</span>`;
+  }
+  return `<span class="check-unread text-[11px] font-bold ml-1" title="Belum dibaca">✓</span>`;
+}
+
+async function markMessagesAsReadInRoom(partnerName) {
+  const myName = getMyName();
+  const unreadIncoming = state.messages.filter(
+    m => m.sender_name === partnerName && m.receiver_name === myName && !m.is_read
+  );
+  if (!unreadIncoming.length) return;
+
+  const ids = unreadIncoming.map(m => m.id);
+  await sbClient
+    .from('halo_messages')
+    .update({ is_read: true })
+    .in('id', ids);
 }
 
 function renderChatList(filterQuery = '') {
@@ -623,7 +797,6 @@ function renderChatList(filterQuery = '') {
   const container = document.getElementById('chat-list-container');
   const badge = document.getElementById('chat-count-badge');
 
-  // Kelompokkan percakapan berdasarkan lawan bicara
   const partnerMap = new Map();
 
   state.messages.forEach(msg => {
@@ -637,7 +810,8 @@ function renderChatList(filterQuery = '') {
       partnerMap.set(partner, {
         name: partner,
         lastMsg: `${msg.sender_name === myName ? 'Anda: ' : ''}${previewText}`,
-        time: formatTime(msg.created_at)
+        time: formatTime(msg.created_at),
+        lastRawMsg: msg
       });
     }
   });
@@ -660,6 +834,7 @@ function renderChatList(filterQuery = '') {
 
   container.innerHTML = threads.map(th => {
     const u = state.users.find(x => (x.display_name || x.username) === th.name);
+    const checkBadge = renderCheckmarkHTML(th.lastRawMsg, myName);
     return `
       <div onclick="openChatRoom(${JSON.stringify(th.name).replace(/"/g, '&quot;')})"
         class="ripple-btn cursor-pointer flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 hover:bg-blue-50/80 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/70 transition-all animate-enter">
@@ -669,14 +844,16 @@ function renderChatList(filterQuery = '') {
             <h4 class="font-bold text-[14.5px] text-slate-900 dark:text-white truncate">${escapeHTML(th.name)}</h4>
             <span class="text-[11px] text-blue-600 dark:text-sky-400 font-medium">${escapeHTML(th.time)}</span>
           </div>
-          <p class="text-[12.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHTML(th.lastMsg)}</p>
+          <p class="text-[12.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5 flex items-center">
+            <span class="truncate">${escapeHTML(th.lastMsg)}</span>${checkBadge}
+          </p>
         </div>
       </div>
     `;
   }).join('');
 }
 
-function openChatRoom(partnerName) {
+async function openChatRoom(partnerName) {
   const userObj = state.users.find(u => (u.display_name || u.username) === partnerName);
   state.activeChatPartner = {
     name: partnerName,
@@ -692,6 +869,7 @@ function openChatRoom(partnerName) {
 
   document.getElementById('chat-room-view').classList.remove('hidden');
   renderRoomMessages();
+  await markMessagesAsReadInRoom(partnerName);
 }
 
 function closeChatRoom() {
@@ -710,7 +888,9 @@ function showRoomInfoModal() {
         <p class="text-[12px] text-slate-500 dark:text-slate-400">${escapeHTML(state.activeChatPartner.bio)}</p>
       </div>
     </div>
-    <p class="text-[12px] text-emerald-600 dark:text-emerald-400 font-medium">Terhubung langsung ke database Supabase Realtime.</p>
+    <p class="text-[12px] text-slate-500 dark:text-slate-400">
+      <span class="check-unread font-bold">✓</span> Belum dibaca • <span class="check-read">✓✓</span> Sudah dibaca
+    </p>
   `);
 }
 
@@ -718,7 +898,6 @@ function handleRoomMediaSelect(e, type) {
   const file = e.target.files?.[0];
   if (!file) return;
 
-  // Batas ukuran aman untuk Base64 Supabase
   const maxBytes = type === 'video' ? 12 * 1024 * 1024 : 5 * 1024 * 1024;
   if (file.size > maxBytes) {
     showToast(type === 'video' ? 'Ukuran video maks. 12 MB' : 'Ukuran foto maks. 5 MB', 'info');
@@ -765,25 +944,25 @@ async function sendRoomMessage(e) {
   if (!textVal && !state.pendingMedia) return;
 
   try {
-    // Jika ada media (foto/video), kirim media terlebih dahulu
     if (state.pendingMedia) {
       const { error: mediaErr } = await sbClient.from('halo_messages').insert([{
         sender_name: myName,
         receiver_name: receiverName,
         msg_type: state.pendingMedia.type,
         content: state.pendingMedia.dataUrl,
-        media_name: state.pendingMedia.name || ''
+        media_name: state.pendingMedia.name || '',
+        is_read: false
       }]);
       if (mediaErr) throw mediaErr;
     }
 
-    // Jika ada teks, kirim pesan teks
     if (textVal) {
       const { error: txtErr } = await sbClient.from('halo_messages').insert([{
         sender_name: myName,
         receiver_name: receiverName,
         msg_type: 'text',
-        content: textVal
+        content: textVal,
+        is_read: false
       }]);
       if (txtErr) throw txtErr;
     }
@@ -825,6 +1004,12 @@ function renderRoomMessages() {
       bodyContent = `<p class="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeHTML(m.content)}</p>`;
     }
 
+    const checkIcon = isMine
+      ? (m.is_read
+          ? `<span class="check-read text-[11px] ml-1" title="Sudah dibaca">✓✓</span>`
+          : `<span class="check-unread text-[11px] font-bold ml-1" title="Belum dibaca">✓</span>`)
+      : '';
+
     return `
       <div class="flex ${isMine ? 'justify-end' : 'justify-start'} animate-enter">
         <div class="max-w-[78%] px-3.5 py-2 rounded-2xl shadow-sm ${
@@ -834,7 +1019,9 @@ function renderRoomMessages() {
         }">
           ${!isMine ? `<p class="text-[10.5px] font-bold text-blue-600 dark:text-sky-400 mb-0.5">${escapeHTML(m.sender_name)}</p>` : ''}
           ${bodyContent}
-          <span class="block text-[10px] mt-1 text-right ${isMine ? 'text-blue-100' : 'text-slate-400'}">${formatTime(m.created_at)}</span>
+          <span class="flex items-center justify-end text-[10px] mt-1 ${isMine ? 'text-blue-100' : 'text-slate-400'}">
+            ${formatTime(m.created_at)}${checkIcon}
+          </span>
         </div>
       </div>
     `;
@@ -913,7 +1100,8 @@ async function handleCreateChat(e) {
     sender_name: getMyName(),
     receiver_name: targetName,
     msg_type: 'text',
-    content: msg
+    content: msg,
+    is_read: false
   }]);
 
   if (error) {
@@ -1179,6 +1367,7 @@ async function handleSaveProfile(e) {
   state.profile.display_name = document.getElementById('edit-name').value.trim();
   state.profile.bio = document.getElementById('edit-bio').value.trim();
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
+  saveActiveToSlot1(state.profile);
 
   if (state.profile.id) {
     await sbClient
@@ -1205,5 +1394,6 @@ function formatTime(isoStr) {
 // Inisialisasi Awal
 window.addEventListener('DOMContentLoaded', () => {
   switchTab(0);
+  renderAccountSlotsUI();
   initOnboardingFlow();
 });
