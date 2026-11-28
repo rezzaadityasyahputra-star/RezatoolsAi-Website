@@ -1,13 +1,41 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Halo+ — Pesan Instan Modern</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              blue: '#1D63ED',
+              blueDark: '#154BB8',
+              blueSoft: '#EBF2FF',
+              green: '#16A34A',
+              greenHover: '#15803D',
+              greenGlow: 'rgba(22, 163, 74, 0.35)'
+            }
+          }
+        }
+      }
+    }
+  </script>
 
   <style>
     * {
@@ -20,58 +48,114 @@
       margin: 0;
       padding: 0;
       overflow-x: hidden;
+      transition: background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
     }
 
-    .font-display {
-      font-family: 'Plus Jakarta Sans', sans-serif;
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
     }
 
-    /* Slider 4 halaman tanpa JS menggunakan radio input */
-    #tab-chat:checked ~ #app-shell .pages-track { transform: translateX(0%); }
-    #tab-status:checked ~ #app-shell .pages-track { transform: translateX(-25%); }
-    #tab-grup:checked ~ #app-shell .pages-track { transform: translateX(-50%); }
-    #tab-profile:checked ~ #app-shell .pages-track { transform: translateX(-75%); }
-
-    #tab-chat:checked ~ #app-shell .liquid-pill { transform: translateX(0%); }
-    #tab-status:checked ~ #app-shell .liquid-pill { transform: translateX(100%); }
-    #tab-grup:checked ~ #app-shell .liquid-pill { transform: translateX(200%); }
-    #tab-profile:checked ~ #app-shell .liquid-pill { transform: translateX(300%); }
-
-    #tab-chat:checked ~ #app-shell label[for="tab-chat"],
-    #tab-status:checked ~ #app-shell label[for="tab-status"],
-    #tab-grup:checked ~ #app-shell label[for="tab-grup"],
-    #tab-profile:checked ~ #app-shell label[for="tab-profile"] {
-      color: #2563EB;
-      font-weight: 700;
+    .ripple-btn {
+      position: relative;
+      overflow: hidden;
+      transform: translate3d(0, 0, 0);
     }
-
-    /* Sembunyikan FAB kanan bawah jika bukan di tab Chat */
-    #tab-status:checked ~ #app-shell #fab-add-contact,
-    #tab-grup:checked ~ #app-shell #fab-add-contact,
-    #tab-profile:checked ~ #app-shell #fab-add-contact {
-      display: none;
+    .ripple-circle {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      animation: ripple-anim 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      background-color: rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+    .dark .ripple-circle-subtle {
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+    .ripple-circle-subtle {
+      background-color: rgba(29, 99, 237, 0.14);
+    }
+    @keyframes ripple-anim {
+      to {
+        transform: scale(3.5);
+        opacity: 0;
+      }
     }
 
     .pages-viewport {
       overflow: hidden;
       width: 100%;
+      position: relative;
     }
     .pages-track {
       display: flex;
       width: 400%;
-      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
     .page-slide {
       width: 25%;
       flex-shrink: 0;
+      transition: opacity 0.35s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes fadeSlideUp {
+      0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.98);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-enter {
+      animation: fadeSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseLogo {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .animate-logo-pulse {
+      animation: pulseLogo 2s ease-in-out infinite;
     }
 
     .liquid-glass-nav {
-      background: rgba(255, 255, 255, 0.82);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      box-shadow: 0 12px 30px -6px rgba(29, 99, 237, 0.16);
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 12px 32px -6px rgba(29, 99, 237, 0.16),
+        0 4px 12px -2px rgba(15, 23, 42, 0.06),
+        inset 0 1px 1px rgba(255, 255, 255, 0.9);
+    }
+
+    .dark .liquid-glass-nav {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(22px) saturate(190%);
+      -webkit-backdrop-filter: blur(22px) saturate(190%);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow:
+        0 14px 36px -6px rgba(0, 0, 0, 0.55),
+        0 0 20px rgba(29, 99, 237, 0.18),
+        inset 0 1px 1px rgba(255, 255, 255, 0.12);
     }
 
     .liquid-pill {
@@ -83,37 +167,242 @@
       border-radius: 9999px;
       background: linear-gradient(135deg, rgba(29, 99, 237, 0.16) 0%, rgba(56, 189, 248, 0.22) 100%);
       border: 1px solid rgba(29, 99, 237, 0.28);
-      transition: transform 0.38s cubic-bezier(0.34, 1.35, 0.64, 1);
+      box-shadow:
+        0 4px 14px rgba(29, 99, 237, 0.2),
+        inset 0 1px 2px rgba(255, 255, 255, 0.7);
+      transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
       pointer-events: none;
+      z-index: 0;
+    }
+
+    .dark .liquid-pill {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.34) 0%, rgba(14, 165, 233, 0.26) 100%);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      box-shadow:
+        0 4px 16px rgba(37, 99, 235, 0.32),
+        inset 0 1px 1px rgba(255, 255, 255, 0.18);
+    }
+
+    .dropdown-panel {
+      transform-origin: top right;
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dropdown-hidden {
+      opacity: 0;
+      transform: scale(0.92) translateY(-6px);
+      pointer-events: none;
+    }
+    .dropdown-visible {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+
+    .modal-backdrop {
+      transition: opacity 0.25s ease;
+    }
+    .modal-card {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
     }
 
     .btn-green-primary {
       background: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
       box-shadow: 0 6px 18px -3px rgba(22, 163, 74, 0.42);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-green-primary:hover {
+      filter: brightness(1.05);
+      box-shadow: 0 8px 22px -2px rgba(22, 163, 74, 0.52);
+    }
+    .btn-green-primary:active {
+      transform: scale(0.96);
     }
 
-    /* Modal & Room Chat tanpa JS menggunakan :target */
-    .overlay-target {
-      display: none;
+    /* Centang status pesan: cokelat = belum dibaca, biru-hijau = sudah dibaca */
+    .check-unread {
+      color: #92400E;
     }
-    .overlay-target:target {
-      display: flex;
+    .dark .check-unread {
+      color: #D97706;
+    }
+    .check-read {
+      background: linear-gradient(90deg, #2563EB 0%, #16A34A 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 800;
+    }
+
+    body.reduce-motion *,
+    body.reduce-motion *::before,
+    body.reduce-motion *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen flex justify-center">
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex justify-center">
 
-  <!-- Radio navigasi bawah (tanpa JS) -->
-  <input type="radio" name="main-tab" id="tab-chat" class="hidden" checked />
-  <input type="radio" name="main-tab" id="tab-status" class="hidden" />
-  <input type="radio" name="main-tab" id="tab-grup" class="hidden" />
-  <input type="radio" name="main-tab" id="tab-profile" class="hidden" />
+  <!-- ================= OVERLAY INTRO -> LOGIN/REGISTER -> STEP 2 PROFIL -> STEP 3 LOADING (15 DETIK) ================= -->
+  <div id="onboarding-overlay" class="fixed inset-0 z-50 flex justify-center bg-slate-100 dark:bg-slate-950 transition-opacity duration-500">
+    <div class="w-full max-w-[450px] min-h-screen bg-white dark:bg-slate-900 shadow-2xl flex flex-col justify-between p-6 relative overflow-hidden">
 
-  <!-- ================= CONTAINER UTAMA HALO+ ================= -->
-  <div id="app-shell" class="w-full max-w-[450px] min-h-screen bg-white shadow-2xl flex flex-col relative overflow-hidden border-x border-slate-200/80">
+      <!-- STEP 0: INTRO LOGO HALO+ -->
+      <div id="step-intro" class="flex-1 flex flex-col items-center justify-center text-center animate-enter">
+        <div class="animate-logo-pulse w-24 h-24 rounded-3xl bg-gradient-to-br from-blue-600 to-sky-500 flex items-center justify-center text-white shadow-xl shadow-blue-500/30 mb-5">
+          <svg class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            <path d="M12 8v6M9 11h6"/>
+          </svg>
+        </div>
+        <div class="flex items-baseline justify-center">
+          <span class="font-display font-extrabold text-[40px] tracking-tight text-slate-900 dark:text-white leading-none">Halo</span>
+          <span class="font-display font-extrabold text-[42px] text-blue-600 dark:text-sky-400 leading-none ml-0.5">+</span>
+        </div>
+        <p class="text-[13.5px] text-slate-500 dark:text-slate-400 mt-2">Pesan Instan Real-Time • Foto, Video & Status</p>
+        <button type="button" onclick="showAuthStep()"
+          class="mt-8 text-[12px] font-semibold text-blue-600 dark:text-sky-400 hover:underline">
+          Lanjutkan →
+        </button>
+      </div>
 
-    <!-- HEADER ATAS -->
-    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-100 px-4 pt-3.5 pb-3">
+      <!-- STEP 1: LOGIN / REGISTER (NAMA & PASSWORD / KONFIRMASI PASSWORD) -->
+      <div id="step-auth" class="hidden flex-1 flex flex-col justify-center animate-enter">
+        <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-sky-500 flex items-center justify-center text-white shadow-md">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                <path d="M12 8v6M9 11h6"/>
+              </svg>
+            </div>
+            <div>
+              <h2 id="auth-heading" class="font-display font-extrabold text-[22px] text-slate-900 dark:text-white leading-tight">Masuk ke Halo+</h2>
+              <p id="auth-subheading" class="text-[12.5px] text-slate-500 dark:text-slate-400">Gunakan nama dan password akunmu</p>
+            </div>
+          </div>
+          <button id="cancel-slot2-login-btn" type="button" onclick="cancelSlot2Login()"
+            class="hidden text-[12px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            Batal
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 mb-4">
+          <button id="tab-login-mode" type="button" onclick="setAuthMode('login')"
+            class="py-2 rounded-xl text-[13px] font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-sm transition-all">
+            Login
+          </button>
+          <button id="tab-register-mode" type="button" onclick="setAuthMode('register')"
+            class="py-2 rounded-xl text-[13px] font-semibold text-slate-500 dark:text-slate-400 transition-all">
+            Buat Akun
+          </button>
+        </div>
+
+        <form id="login-form" onsubmit="handleLoginSubmit(event)" class="space-y-3">
+          <div>
+            <label class="block text-[12px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Nama</label>
+            <input id="login-name" type="text" required placeholder="Masukkan nama akun"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[14px] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Password</label>
+            <input id="login-password" type="password" required placeholder="Masukkan password"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[14px] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <p id="auth-error-msg" class="text-[12px] text-rose-600 dark:text-rose-400 font-medium hidden"></p>
+          <button type="submit" class="ripple-btn btn-green-primary w-full py-3 rounded-2xl text-white font-bold text-[14px] mt-2">
+            Masuk Sekarang
+          </button>
+        </form>
+
+        <form id="register-form" onsubmit="handleRegisterSubmit(event)" class="space-y-3 hidden">
+          <div>
+            <label class="block text-[12px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Nama</label>
+            <input id="reg-name" type="text" required placeholder="Buat nama akun"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[14px] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Password</label>
+            <input id="reg-password" type="password" required minlength="4" placeholder="Buat password (min. 4 karakter)"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[14px] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[12px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Konfirmasi Password</label>
+            <input id="reg-confirm-password" type="password" required minlength="4" placeholder="Ulangi password"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[14px] text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <p id="reg-error-msg" class="text-[12px] text-rose-600 dark:text-rose-400 font-medium hidden"></p>
+          <button type="submit" class="ripple-btn btn-green-primary w-full py-3 rounded-2xl text-white font-bold text-[14px] mt-2">
+            Buat Akun & Lanjut
+          </button>
+        </form>
+      </div>
+
+      <!-- STEP 2: MASUKAN NAMA DI ATAS NAMA ADA PROFIL BISA DIGANTI DI GALERI -->
+      <div id="step-profile-setup" class="hidden flex-1 flex flex-col justify-center items-center text-center animate-enter">
+        <span class="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 text-[11.5px] font-bold mb-4">
+          Langkah 2 dari 3 • Profil Akun
+        </span>
+
+        <input id="setup-gallery-input" type="file" accept="image/*" class="hidden" onchange="handleSetupAvatarChange(event)" />
+        <button type="button" onclick="document.getElementById('setup-gallery-input').click()"
+          class="group relative w-24 h-24 rounded-full bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-xl shadow-blue-500/25 overflow-hidden border-4 border-white dark:border-slate-800 mb-3">
+          <img id="setup-avatar-preview" src="" alt="Profil" class="w-full h-full object-cover hidden" />
+          <span id="setup-avatar-initials" class="font-display font-extrabold text-2xl">HP</span>
+          <span class="absolute inset-x-0 bottom-0 bg-slate-950/65 text-white text-[10px] font-semibold py-1">
+            Galeri
+          </span>
+        </button>
+        <p class="text-[11.5px] text-slate-500 dark:text-slate-400 mb-4">Ketuk foto di atas untuk mengganti dari galeri</p>
+
+        <div class="w-full text-left">
+          <label class="block text-[12px] font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Nama Tampilan</label>
+          <input id="setup-display-name" type="text" required placeholder="Masukkan namamu"
+            class="w-full px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[14px] font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <button type="button" onclick="completeStep2ToStep3()"
+          class="ripple-btn btn-green-primary w-full py-3 rounded-2xl text-white font-bold text-[14px] mt-6">
+          Lanjut ke Memuat →
+        </button>
+      </div>
+
+      <!-- STEP 3: LOADING MEMUAT SELESAI SEKITAR 15 DETIK -->
+      <div id="step-loading" class="hidden flex-1 flex flex-col justify-center items-center text-center animate-enter">
+        <div class="w-20 h-20 rounded-3xl bg-blue-50 dark:bg-slate-800 flex items-center justify-center mb-5 border border-blue-100 dark:border-slate-700">
+          <svg class="w-10 h-10 text-blue-600 dark:text-sky-400 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.2"/>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <h3 class="font-display font-bold text-[19px] text-slate-900 dark:text-white">Menyiapkan Halo+ Real-Time...</h3>
+        <p id="loading-status-text" class="text-[12.5px] text-slate-500 dark:text-slate-400 mt-1.5">
+          Menghubungkan ke Supabase & menyinkronkan data
+        </p>
+
+        <div class="w-full max-w-[290px] mt-6">
+          <div class="flex justify-between text-[11.5px] font-semibold text-blue-600 dark:text-sky-400 mb-1.5">
+            <span>Memuat data</span>
+            <span id="loading-percent-label">0% • 15d</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden p-0.5">
+            <div id="loading-progress-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center text-[11px] text-slate-400 dark:text-slate-500 pt-2">
+        Halo+ • Supabase Realtime Connected
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONTAINER APLIKASI UTAMA HALO+ ================= -->
+  <div id="app-shell" class="w-full max-w-[450px] min-h-screen bg-white dark:bg-slate-900 shadow-2xl shadow-blue-950/10 dark:shadow-black/60 flex flex-col relative overflow-hidden border-x border-slate-200/70 dark:border-slate-800/80">
+
+    <!-- ================= HEADER ATAS ================= -->
+    <header id="main-header" class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-100 dark:border-slate-800/80 px-4 pt-3.5 pb-3 transition-colors duration-300">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 select-none">
           <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 flex items-center justify-center text-white shadow-md shadow-blue-500/30">
@@ -123,296 +412,526 @@
             </svg>
           </div>
           <div class="flex items-baseline">
-            <span class="font-display font-extrabold text-[22px] tracking-tight text-slate-900 leading-none">Halo</span>
-            <span class="font-display font-extrabold text-[23px] text-blue-600 leading-none ml-0.5">+</span>
+            <span class="font-display font-extrabold text-[22px] tracking-tight text-slate-900 dark:text-white leading-none">Halo</span>
+            <span class="font-display font-extrabold text-[23px] text-blue-600 dark:text-sky-400 leading-none ml-0.5">+</span>
           </div>
         </div>
 
-        <a href="#modal-tambah-kontak"
-          class="px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 text-[12px] font-bold hover:bg-blue-100">
-          + Kontak
-        </a>
+        <div class="flex items-center gap-1.5 relative">
+          <button id="theme-toggle-btn" type="button" aria-label="Ganti Tema Terang atau Gelap"
+            class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-sky-400 transition-all duration-200 active:scale-90">
+            <svg id="icon-sun" class="w-[18px] h-[18px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg id="icon-moon" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+          </button>
+
+          <button id="menu-dots-btn" type="button" aria-label="Menu Opsi Lainnya"
+            class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all duration-200 active:scale-90">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="2"/>
+              <circle cx="12" cy="12" r="2"/>
+              <circle cx="12" cy="19" r="2"/>
+            </svg>
+          </button>
+
+          <div id="menu-dropdown" class="dropdown-panel dropdown-hidden absolute right-0 top-11 w-52 rounded-2xl bg-white dark:bg-slate-800 shadow-xl shadow-slate-900/15 dark:shadow-black/50 border border-slate-100 dark:border-slate-700/80 py-1.5 z-50">
+            <button type="button" onclick="openContactsModal()"
+              class="ripple-btn w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition-colors">
+              <span class="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
+              <span>Baca semua kontak</span>
+            </button>
+
+            <button type="button" onclick="openNewChatModal()"
+              class="ripple-btn w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition-colors">
+              <span class="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                  <circle cx="8.5" cy="7" r="4"/>
+                  <line x1="20" y1="8" x2="20" y2="14"/>
+                  <line x1="23" y1="11" x2="17" y2="11"/>
+                </svg>
+              </span>
+              <span>Kontak baru</span>
+            </button>
+
+            <button type="button" onclick="openNewGroupModal()"
+              class="ripple-btn w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition-colors">
+              <span class="w-7 h-7 rounded-lg bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M8 12h8M12 8v8"/>
+                </svg>
+              </span>
+              <span>Grup baru</span>
+            </button>
+
+            <div class="my-1 border-t border-slate-100 dark:border-slate-700/70"></div>
+
+            <button type="button" onclick="switchTab(3); closeDropdown();"
+              class="ripple-btn w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition-colors">
+              <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </span>
+              <span>Setelan</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- Search Bar -->
-      <div class="mt-2.5 flex items-center bg-slate-100 rounded-2xl px-3 py-2">
-        <svg class="w-4 h-4 text-blue-600 shrink-0 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input type="text" placeholder="Cari kontak atau chat..."
-          class="w-full bg-transparent text-[13.5px] text-slate-800 placeholder-slate-400 focus:outline-none" />
+      <div class="mt-2.5 relative">
+        <div class="flex items-center bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl px-3 py-2 border border-transparent focus-within:border-blue-500/60 focus-within:bg-white dark:focus-within:bg-slate-800 focus-within:shadow-sm transition-all duration-200">
+          <svg class="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="global-search-input" type="text" placeholder="Cari kontak atau chat..."
+            class="w-full bg-transparent text-[13.5px] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none" />
+          <button id="clear-search-btn" type="button" onclick="clearSearch()"
+            class="hidden text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded-full">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- KONTEN 4 HALAMAN -->
-    <main class="flex-1 pages-viewport pb-28">
-      <div class="pages-track">
+    <!-- ================= KONTEN UTAMA (4 HALAMAN SLIDER HALUS) ================= -->
+    <main id="main-pages-container" class="flex-1 pages-viewport pb-24">
+      <div id="pages-track" class="pages-track">
 
         <!-- HALAMAN 1: CHAT -->
-        <section class="page-slide px-4 pt-3 space-y-2.5">
-          <div class="flex items-center justify-between mb-1">
-            <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600">Daftar Chatan</h2>
-            <span class="text-[11px] text-slate-400">Centang: Hijau • Coklat • Biru</span>
+        <section id="page-chat" class="page-slide px-4 pt-3">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">Daftar Chatan</h2>
+              <span id="chat-count-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-sky-300">0</span>
+            </div>
+            <button type="button" onclick="openContactsModal()"
+              class="text-[12px] font-semibold text-blue-600 dark:text-sky-400 hover:underline flex items-center gap-1">
+              <span>Lihat Kontak</span>
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
 
-          <!-- Kontak 1: Online + 2 Centang Biru (Dibaca) -->
-          <a href="#room-chat"
-            class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-100 transition-colors">
-            <div class="relative w-11 h-11 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-              BG
-              <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white"></span>
+          <div id="empty-chat-state" class="animate-enter flex flex-col items-center justify-center text-center py-10 px-4 rounded-3xl bg-gradient-to-b from-blue-50/70 to-slate-50/50 dark:from-slate-800/50 dark:to-slate-800/20 border border-blue-100/80 dark:border-slate-800 mt-2">
+            <div class="animate-float w-24 h-24 rounded-3xl bg-white dark:bg-slate-800 shadow-lg shadow-blue-500/10 flex items-center justify-center mb-4 border border-blue-100 dark:border-slate-700">
+              <svg class="w-12 h-12 text-blue-600 dark:text-sky-400" viewBox="0 0 64 64" fill="none">
+                <rect x="8" y="14" width="36" height="26" rx="8" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M16 40L11 47L23 40" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M16 40L11 47L23 40" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="24" y="26" width="32" height="22" rx="7" fill="#16A34A" fill-opacity="0.18" stroke="#16A34A" stroke-width="2.5"/>
+                <circle cx="34" cy="37" r="2" fill="#16A34A"/>
+                <circle cx="40" cy="37" r="2" fill="#16A34A"/>
+                <circle cx="46" cy="37" r="2" fill="#16A34A"/>
+              </svg>
             </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="font-bold text-[14px] text-slate-900 truncate">Bagas</h3>
-                <span class="text-[11px] text-slate-400 shrink-0">14:30</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 mt-0.5">
-                <div class="flex items-center gap-1 min-w-0">
-                  <!-- 2 Centang Biru (Sudah Dibaca) -->
-                  <svg class="w-4 h-4 shrink-0" style="color:#2563EB" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                    <polyline points="18 6 7 17 2 12"/><polyline points="22 10 12 20 9 17"/>
-                  </svg>
-                  <p class="text-[12.5px] text-slate-500 truncate">Siap, nanti kita mabar ya!</p>
-                </div>
-                <span class="text-[11px] font-semibold text-emerald-600 shrink-0">online</span>
-              </div>
-            </div>
-          </a>
 
-          <!-- Kontak 2: Terlihat sekitar jam... + 2 Centang Coklat (Belum Dibaca) -->
-          <a href="#room-chat"
-            class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-100 transition-colors">
-            <div class="w-11 h-11 rounded-full bg-sky-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-              RN
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="font-bold text-[14px] text-slate-900 truncate">Raihan</h3>
-                <span class="text-[11px] text-slate-400 shrink-0">13:15</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 mt-0.5">
-                <div class="flex items-center gap-1 min-w-0">
-                  <!-- 2 Centang Coklat (Belum Dibaca) -->
-                  <svg class="w-4 h-4 shrink-0" style="color:#9A6B43" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                    <polyline points="18 6 7 17 2 12"/><polyline points="22 10 12 20 9 17"/>
-                  </svg>
-                  <p class="text-[12.5px] text-slate-500 truncate">Tugas sudah dikumpul?</p>
-                </div>
-                <span class="text-[11px] text-slate-400 shrink-0">terlihat sekitar jam 13:20</span>
-              </div>
-            </div>
-          </a>
+            <h3 class="font-display font-bold text-[17px] text-slate-800 dark:text-white">Belum ada chatan (0)</h3>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-1 max-w-[260px] leading-relaxed">
+              Mulai chat real-time dengan pengguna Halo+ atau baca semua kontak yang tersedia.
+            </p>
 
-          <!-- Kontak 3: 1 Centang Hijau -->
-          <a href="#room-chat"
-            class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-100 transition-colors">
-            <div class="w-11 h-11 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-              FL
+            <div class="mt-5 flex flex-col sm:flex-row items-center gap-2.5 w-full max-w-[270px]">
+              <button type="button" onclick="openNewChatModal()"
+                class="ripple-btn btn-green-primary w-full py-2.5 px-4 rounded-2xl text-white font-semibold text-[13.5px] flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                  <line x1="12" y1="8" x2="12" y2="14"/>
+                  <line x1="9" y1="11" x2="15" y2="11"/>
+                </svg>
+                <span>Mulai Chat Baru</span>
+              </button>
+
+              <button type="button" onclick="openContactsModal()"
+                class="ripple-btn w-full py-2.5 px-4 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-700 dark:text-sky-400 font-semibold text-[13px] transition-colors">
+                Baca Semua Kontak
+              </button>
             </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="font-bold text-[14px] text-slate-900 truncate">Falah</h3>
-                <span class="text-[11px] text-slate-400 shrink-0">12:05</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 mt-0.5">
-                <div class="flex items-center gap-1 min-w-0">
-                  <!-- 1 Centang Hijau -->
-                  <svg class="w-3.5 h-3.5 shrink-0" style="color:#16A34A" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                  <p class="text-[12.5px] text-slate-500 truncate">Oke sip</p>
-                </div>
-                <span class="text-[11px] font-semibold text-emerald-600 shrink-0">online</span>
-              </div>
-            </div>
-          </a>
+          </div>
+
+          <div id="chat-list-container" class="space-y-2 hidden"></div>
         </section>
 
         <!-- HALAMAN 2: STATUS -->
-        <section class="page-slide px-4 pt-3 space-y-2.5">
-          <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 mb-2">Status</h2>
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-            <div class="w-11 h-11 rounded-full ring-2 ring-emerald-500 bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
-              BG
-            </div>
-            <div>
-              <p class="font-bold text-[13.5px]">Bagas</p>
-              <p class="text-[12px] text-emerald-600 font-medium">online</p>
-            </div>
+        <section id="page-status" class="page-slide px-4 pt-3">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">Status Semua Pengguna</h2>
+            <span class="text-[11.5px] text-emerald-600 dark:text-emerald-400 font-semibold">● Realtime</span>
           </div>
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-            <div class="w-11 h-11 rounded-full ring-2 ring-slate-300 bg-sky-600 text-white font-bold text-xs flex items-center justify-center">
-              RN
+
+          <div onclick="openNewStatusModal()"
+            class="ripple-btn cursor-pointer flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 hover:bg-blue-50/70 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/70 transition-all">
+            <div class="relative shrink-0">
+              <div id="status-my-avatar" class="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 flex items-center justify-center text-white font-bold text-base shadow-sm overflow-hidden">
+                HP
+              </div>
+              <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-emerald-600 border-2 border-white dark:border-slate-900 text-white flex items-center justify-center shadow">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+              </span>
             </div>
-            <div>
-              <p class="font-bold text-[13.5px]">Raihan</p>
-              <p class="text-[12px] text-slate-400">terlihat sekitar jam 13:20</p>
+            <div class="flex-1 min-w-0">
+              <h3 class="font-semibold text-[14.5px] text-slate-900 dark:text-white truncate">Buat Status Baru</h3>
+              <p id="my-status-subtitle" class="text-[12.5px] text-slate-500 dark:text-slate-400 truncate">Bagikan teks, foto, atau video ke semua pengguna</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11.5px] font-semibold shadow-sm shadow-emerald-600/30">
+              + Status
+            </span>
+          </div>
+
+          <div class="mt-4">
+            <p class="text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">Kiriman Status Pengguna</p>
+            <div id="status-list" class="space-y-2">
+              <p class="text-[12.5px] text-slate-400 dark:text-slate-500 text-center py-6">Memuat status dari Supabase...</p>
             </div>
           </div>
         </section>
 
         <!-- HALAMAN 3: GRUP -->
-        <section class="page-slide px-4 pt-3 space-y-2.5">
-          <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 mb-2">Grup</h2>
-          <a href="#room-chat" class="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-100">
-            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center">
-              X2
+        <section id="page-grup" class="page-slide px-4 pt-3">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">Grup & Komunitas</h2>
+              <span id="group-count-badge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-sky-300">1</span>
             </div>
-            <div>
-              <p class="font-bold text-[14px]">Kelas X-2</p>
-              <p class="text-[12px] text-slate-500">Ketuk untuk membuka ruang chat</p>
+            <button type="button" onclick="openNewGroupModal()"
+              class="ripple-btn btn-green-primary px-3 py-1.5 rounded-xl text-white text-[12px] font-semibold flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Buat Grup Baru</span>
+            </button>
+          </div>
+
+          <div id="group-list" class="space-y-2.5">
+            <div onclick="openGroupChatRoom('Komunitas Halo+ ID')"
+              class="ripple-btn cursor-pointer p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/70 hover:bg-blue-50/70 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/70 transition-all">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                  </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-[14.5px] text-slate-900 dark:text-white truncate">Komunitas Halo+ ID</h3>
+                    <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">Publik</span>
+                  </div>
+                  <p class="text-[12.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">Ketuk untuk masuk ke ruang obrolan grup</p>
+                </div>
+              </div>
             </div>
-          </a>
+          </div>
         </section>
 
-        <!-- HALAMAN 4: PROFILE -->
-        <section class="page-slide px-4 pt-3 space-y-3">
-          <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600">Profil Saya</h2>
-          <div class="p-4 rounded-3xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-lg flex items-center gap-3.5">
-            <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center font-display font-extrabold text-lg">
-              RZ
+        <!-- HALAMAN 4: PROFILE (GANTI PROFIL + 2 SLOT AKUN) -->
+        <section id="page-profile" class="page-slide px-4 pt-3">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">Profil Saya</h2>
+            <div class="flex items-center gap-3">
+              <input id="profile-gallery-input" type="file" accept="image/*" class="hidden" onchange="handleProfileAvatarChange(event)" />
+              <button type="button" onclick="document.getElementById('profile-gallery-input').click()"
+                class="text-[12px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
+                Ganti Foto
+              </button>
+              <button type="button" onclick="openEditProfileModal()"
+                class="text-[12px] font-semibold text-blue-600 dark:text-sky-400 hover:underline">
+                Edit Profil
+              </button>
+              <button type="button" onclick="logoutAccount()"
+                class="text-[12px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+                Keluar
+              </button>
             </div>
-            <div>
-              <p class="font-display font-bold text-[17px]">Reza</p>
-              <p class="text-[12px] text-blue-100">online</p>
+          </div>
+
+          <div class="p-4 rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 text-white shadow-lg shadow-blue-600/25 relative overflow-hidden">
+            <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/10 blur-md"></div>
+            <div class="relative flex items-center gap-3.5">
+              <div id="profile-avatar-initials" onclick="document.getElementById('profile-gallery-input').click()"
+                class="cursor-pointer w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center font-display font-extrabold text-xl text-white shrink-0 overflow-hidden">
+                HP
+              </div>
+              <div class="flex-1 min-w-0">
+                <h3 id="profile-display-name" class="font-display font-bold text-[18px] truncate">Pengguna Halo+</h3>
+                <p id="profile-display-bio" class="text-[12.5px] text-blue-100 truncate mt-0.5">Tersedia • Terhubung di Halo+</p>
+                <p id="profile-display-username" class="text-[11.5px] text-sky-200 font-medium mt-1">@haloplus</p>
+              </div>
             </div>
+          </div>
+
+          <!-- 2 SLOT AKUN (SLOT 1: AKUN SEKARANG, SLOT 2: KOSONG / LOGIN DULU LALU BISA DIPINDAHI) -->
+          <div class="mt-4">
+            <div class="flex items-center justify-between mb-2">
+              <p class="text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">2 Slot Akun</p>
+              <button type="button" onclick="openAddAccountSlot2Login()"
+                class="ripple-btn btn-green-primary px-2.5 py-1 rounded-xl text-white text-[11.5px] font-semibold">
+                + Tambahkan Akun
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <!-- Slot 1: Akun Sekarang -->
+              <div id="account-slot-1" onclick="switchToAccountSlot(1)"
+                class="cursor-pointer p-3 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border-2 border-blue-500/70 transition-all">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-600 text-white">Slot 1 • Aktif</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div id="slot1-avatar" class="w-8 h-8 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 overflow-hidden">HP</div>
+                  <div class="min-w-0">
+                    <p id="slot1-name" class="text-[12.5px] font-bold text-slate-900 dark:text-white truncate">Akun Aktif</p>
+                    <p id="slot1-sub" class="text-[10.5px] text-blue-600 dark:text-sky-400 truncate">Sedang dipakai</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Slot 2: Awal Kosong -> Setelah Login Terisi & Bisa Disentuh untuk Pindah -->
+              <div id="account-slot-2" onclick="handleSlot2Click()"
+                class="cursor-pointer p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 transition-all">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span id="slot2-badge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Slot 2 • Kosong</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div id="slot2-avatar" class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[11px] font-bold flex items-center justify-center shrink-0 overflow-hidden">+</div>
+                  <div class="min-w-0">
+                    <p id="slot2-name" class="text-[12.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Belum ada akun</p>
+                    <p id="slot2-sub" class="text-[10.5px] text-slate-400 truncate">Ketuk untuk login</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 space-y-2">
+            <p class="text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">Preferensi & Efek</p>
+
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70">
+              <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-sky-400 flex items-center justify-center">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                  </svg>
+                </span>
+                <div>
+                  <p class="font-semibold text-[13.5px] text-slate-800 dark:text-slate-100">Mode Gelap (Dark Mode)</p>
+                  <p class="text-[11.5px] text-slate-500 dark:text-slate-400">Nyaman di mata saat malam hari</p>
+                </div>
+              </div>
+              <button type="button" onclick="toggleTheme()" id="profile-dark-switch"
+                class="w-11 h-6 rounded-full bg-slate-300 dark:bg-blue-600 p-0.5 transition-colors duration-300 flex items-center">
+                <span id="profile-dark-knob" class="w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-300 translate-x-0 dark:translate-x-5"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70">
+              <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                  </svg>
+                </span>
+                <div>
+                  <p class="font-semibold text-[13.5px] text-slate-800 dark:text-slate-100">Semua Efek Animasi</p>
+                  <p class="text-[11.5px] text-slate-500 dark:text-slate-400">Ripple, transisi geser & liquid glass</p>
+                </div>
+              </div>
+              <button type="button" onclick="toggleAnimations()" id="anim-switch"
+                class="w-11 h-6 rounded-full bg-emerald-600 p-0.5 transition-colors duration-300 flex items-center">
+                <span id="anim-knob" class="w-5 h-5 rounded-full bg-white shadow transform transition-transform duration-300 translate-x-5"></span>
+              </button>
+            </div>
+
+            <button type="button" onclick="openContactsModal()"
+              class="ripple-btn w-full flex items-center justify-between p-3 rounded-2xl bg-slate-50 hover:bg-blue-50/70 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-700/70 transition-colors">
+              <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                  </svg>
+                </span>
+                <div class="text-left">
+                  <p class="font-semibold text-[13.5px] text-slate-800 dark:text-slate-100">Baca Semua Kontak</p>
+                  <p class="text-[11.5px] text-slate-500 dark:text-slate-400"><span id="total-contacts-label">0</span> pengguna terdaftar</p>
+                </div>
+              </div>
+              <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </button>
           </div>
         </section>
 
       </div>
     </main>
 
-    <!-- TOMBOL TAMBAH KONTAK DI KANAN BAWAH (FAB) -->
-    <a id="fab-add-contact" href="#modal-tambah-kontak" aria-label="Tambah Kontak"
-      class="btn-green-primary fixed bottom-20 right-[calc(50%-min(225px,50vw)+16px)] z-20 w-14 h-14 rounded-2xl text-white flex items-center justify-center shadow-xl">
-      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-      </svg>
-    </a>
-
-    <!-- NAVIGASI BAWAH LIQUID GLASS -->
-    <div class="fixed bottom-3 left-0 right-0 z-20 flex justify-center px-3 pointer-events-none">
-      <nav class="liquid-glass-nav pointer-events-auto w-full max-w-[426px] rounded-full p-1.5 relative grid grid-cols-4 items-center">
-        <div class="liquid-pill" style="transform: translateX(0%);"></div>
-
-        <label for="tab-chat" class="relative z-10 cursor-pointer flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 text-[11px] font-medium">
-          <span>Chat</span>
-        </label>
-        <label for="tab-status" class="relative z-10 cursor-pointer flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 text-[11px] font-medium">
-          <span>Status</span>
-        </label>
-        <label for="tab-grup" class="relative z-10 cursor-pointer flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 text-[11px] font-medium">
-          <span>Grup</span>
-        </label>
-        <label for="tab-profile" class="relative z-10 cursor-pointer flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 text-[11px] font-medium">
-          <span>Profile</span>
-        </label>
-      </nav>
-    </div>
-
-    <!-- ================= MODAL TAMBAH KONTAK (TANPA JS) ================= -->
-    <div id="modal-tambah-kontak" class="overlay-target fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm items-center justify-center p-4">
-      <div class="w-full max-w-[380px] rounded-3xl bg-white p-5 shadow-2xl border border-slate-100">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-          <h3 class="font-display font-bold text-[16px] text-slate-900">Tambah Kontak</h3>
-          <a href="#" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs">✕</a>
-        </div>
-
-        <form action="#tab-chat" class="mt-4 space-y-3">
-          <div>
-            <label class="block text-[12px] font-semibold mb-1 text-slate-700">Nama</label>
-            <input type="text" required placeholder="Masukkan nama kontak"
-              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-[13.5px] focus:outline-none focus:border-blue-500" />
-          </div>
-          <button type="submit" class="btn-green-primary w-full py-2.5 rounded-2xl text-white font-bold text-[13.5px]">
-            Tambah
-          </button>
-        </form>
-      </div>
-    </div>
-
-    <!-- ================= ROOM CHAT RAPI (ANTI-TABRAKAN, REPLY & CENTANG) ================= -->
-    <div id="room-chat" class="overlay-target fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[450px] h-dvh z-30 bg-white flex-col border-x border-slate-200 overflow-hidden">
-
-      <!-- Header Room Chat (shrink-0) -->
-      <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 bg-white border-b border-slate-100">
+    <!-- ================= ROOM CHAT FULL (RAPIH, TIDAK BERTABRAKAN, TOMBOL KIRI & ATAS, FOTO + VIDEO + CENTANG) ================= -->
+    <div id="chat-room-view" class="hidden fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[450px] z-40 bg-white dark:bg-slate-900 flex flex-col border-x border-slate-200/70 dark:border-slate-800/80">
+      <!-- Header Room Chat -->
+      <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800">
         <div class="flex items-center gap-2 min-w-0">
-          <a href="#" aria-label="Kembali"
-            class="w-9 h-9 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-700 flex items-center justify-center shrink-0 font-bold">
-            ‹
-          </a>
-          <div class="w-10 h-10 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-            BG
+          <!-- Tombol Kiri -->
+          <button type="button" onclick="closeChatRoom()" aria-label="Kembali"
+            class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+          </button>
+
+          <div id="room-contact-avatar" class="w-10 h-10 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+            KK
           </div>
+
           <div class="min-w-0">
-            <h3 class="font-display font-bold text-[15px] text-slate-900 truncate">Bagas</h3>
-            <p class="text-[11px] text-emerald-600 font-medium truncate">online • terlihat sekitar jam 14:30</p>
+            <h3 id="room-contact-name" class="font-display font-bold text-[15px] text-slate-900 dark:text-white truncate">Nama Kontak</h3>
+            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium truncate">● Supabase Realtime Aktif</p>
           </div>
+        </div>
+
+        <!-- Tombol Atas -->
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="showRoomInfoModal()" aria-label="Info Kontak Atas"
+            class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-sky-400">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="16" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <!-- Area Pesan Scrollable (flex-1 min-h-0 agar tidak menabrak) -->
-      <div class="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-3 bg-slate-50">
-
-        <!-- Pesan Orang Lain -->
-        <div class="flex flex-col items-start">
-          <div class="max-w-[82%] rounded-2xl rounded-bl-sm px-3.5 py-2 bg-white border border-slate-200/80 shadow-sm">
-            <p class="text-[13.5px] text-slate-800">Halo, jadi latihan sore ini?</p>
-            <span class="block text-right text-[10px] text-slate-400 mt-1">14:28</span>
-          </div>
-        </div>
-
-        <!-- Pesan Sendiri dengan Reply + 2 Centang Biru -->
-        <div class="flex flex-col items-end">
-          <div class="max-w-[82%] rounded-2xl rounded-br-sm px-3.5 py-2 bg-blue-600 text-white shadow-sm">
-            <div class="mb-1.5 px-2.5 py-1.5 rounded-xl bg-black/15 border-l-2 border-white text-[11.5px]">
-              <p class="font-bold">Bagas</p>
-              <p class="truncate">Halo, jadi latihan sore ini?</p>
-            </div>
-            <p class="text-[13.5px]">Jadi dong, jam 16:00 kita kumpul.</p>
-            <div class="flex items-center justify-end gap-1 mt-1">
-              <span class="text-[10px] text-blue-100">14:29</span>
-              <!-- 2 Centang Biru -->
-              <svg class="w-4 h-4" style="color:#93C5FD" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <polyline points="18 6 7 17 2 12"/><polyline points="22 10 12 20 9 17"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <!-- Pesan Sendiri Belum Dibaca (2 Centang Coklat) -->
-        <div class="flex flex-col items-end">
-          <div class="max-w-[82%] rounded-2xl rounded-br-sm px-3.5 py-2 bg-blue-600 text-white shadow-sm">
-            <p class="text-[13.5px]">Jangan lupa bawa bola ya.</p>
-            <div class="flex items-center justify-end gap-1 mt-1">
-              <span class="text-[10px] text-blue-100">14:30</span>
-              <!-- 2 Centang Coklat -->
-              <svg class="w-4 h-4" style="color:#D6A276" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <polyline points="18 6 7 17 2 12"/><polyline points="22 10 12 20 9 17"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
+      <!-- Kolom Chatan (Scrollable terpisah agar tidak bertabrakan) -->
+      <div id="room-messages-container" class="flex-1 overflow-y-auto px-3.5 py-4 pb-6 space-y-2.5 bg-slate-50/70 dark:bg-slate-950/50">
+        <p class="text-center text-[11.5px] text-slate-400 py-4">Belum ada pesan. Kirim teks, foto, atau video!</p>
       </div>
 
-      <!-- Baris Balas (Reply) & Pilih Pengirim (shrink-0) -->
-      <div class="shrink-0 px-3 py-1.5 bg-blue-50 border-t border-blue-100 flex items-center justify-between text-[11.5px]">
-        <span class="text-blue-700 font-semibold truncate">Balas: "Jangan lupa bawa bola ya."</span>
-        <span class="text-slate-500 shrink-0">Orang Lain / Sendiri</span>
+      <!-- Preview Media Sebelum Kirim -->
+      <div id="room-media-preview-bar" class="hidden shrink-0 px-3.5 py-2 bg-blue-50/90 dark:bg-slate-800 border-t border-blue-100 dark:border-slate-700 flex items-center justify-between gap-2">
+        <div id="room-media-preview-content" class="flex items-center gap-2 min-w-0"></div>
+        <button type="button" onclick="clearRoomMediaAttachment()" class="px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 text-[11.5px] font-bold shrink-0">
+          Batal
+        </button>
       </div>
 
-      <!-- Form Input Bawah (shrink-0) -->
-      <form action="#room-chat" class="shrink-0 p-2.5 bg-white border-t border-slate-100 flex items-center gap-2">
-        <input type="text" required placeholder="Ketik pesan atau balasan..."
-          class="flex-1 min-w-0 px-3.5 py-2 rounded-2xl bg-slate-100 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-blue-500" />
-        <button type="submit" class="btn-green-primary px-4 py-2 rounded-2xl text-white font-semibold text-[13px] shrink-0">
+      <!-- Input Bar Bawah Room Chat -->
+      <form onsubmit="sendRoomMessage(event)" class="shrink-0 p-2.5 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
+        <input id="chat-photo-input" type="file" accept="image/*" class="hidden" onchange="handleRoomMediaSelect(event, 'image')" />
+        <input id="chat-video-input" type="file" accept="video/*" class="hidden" onchange="handleRoomMediaSelect(event, 'video')" />
+
+        <button type="button" onclick="document.getElementById('chat-photo-input').click()" title="Kirim Foto"
+          class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-sky-400 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </button>
+
+        <button type="button" onclick="document.getElementById('chat-video-input').click()" title="Kirim Video"
+          class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-sky-400 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="23 7 16 12 23 17 23 7"/>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+          </svg>
+        </button>
+
+        <input id="room-message-input" type="text" placeholder="Ketik pesan..."
+          class="flex-1 min-w-0 px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-blue-500 text-[13.5px] text-slate-900 dark:text-white focus:outline-none" />
+
+        <button type="submit" class="ripple-btn btn-green-primary px-3.5 py-2 rounded-2xl text-white font-semibold text-[13px] shrink-0">
           Kirim
         </button>
       </form>
     </div>
 
+    <!-- ================= NAVIGASI BAWAH LIQUID GLASS ================= -->
+    <div id="bottom-nav-wrapper" class="fixed bottom-3 left-0 right-0 z-30 flex justify-center px-3 pointer-events-none">
+      <nav aria-label="Navigasi Utama" class="liquid-glass-nav pointer-events-auto w-full max-w-[426px] rounded-full p-1.5 relative grid grid-cols-4 items-center">
+        <div id="liquid-pill" class="liquid-pill" style="transform: translateX(0%);"></div>
+
+        <button type="button" onclick="switchTab(0)" data-tab="0"
+          class="nav-tab ripple-btn relative z-10 flex flex-col items-center justify-center py-1.5 rounded-full text-blue-600 dark:text-sky-400 font-semibold transition-all duration-300">
+          <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span class="text-[11px] leading-none">Chat</span>
+        </button>
+
+        <button type="button" onclick="switchTab(1)" data-tab="1"
+          class="nav-tab ripple-btn relative z-10 flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 dark:text-slate-400 font-medium transition-all duration-300">
+          <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" stroke-dasharray="14 4"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span class="text-[11px] leading-none">Status</span>
+        </button>
+
+        <button type="button" onclick="switchTab(2)" data-tab="2"
+          class="nav-tab ripple-btn relative z-10 flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 dark:text-slate-400 font-medium transition-all duration-300">
+          <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span class="text-[11px] leading-none">Grup</span>
+        </button>
+
+        <button type="button" onclick="switchTab(3)" data-tab="3"
+          class="nav-tab ripple-btn relative z-10 flex flex-col items-center justify-center py-1.5 rounded-full text-slate-500 dark:text-slate-400 font-medium transition-all duration-300">
+          <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span class="text-[11px] leading-none">Profile</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ================= TOAST & MODAL ================= -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[390px] pointer-events-none flex flex-col gap-2"></div>
+
+    <div id="custom-modal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4 opacity-0">
+      <div id="modal-card" class="modal-card w-full max-w-[390px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-2xl p-5 transform scale-95 opacity-0">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <h3 id="modal-title" class="font-display font-bold text-[16px] text-slate-900 dark:text-white">Judul Modal</h3>
+          <button type="button" onclick="closeModal()" aria-label="Tutup"
+            class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div id="modal-body" class="mt-3.5 text-[13.5px] text-slate-600 dark:text-slate-300"></div>
+      </div>
+    </div>
+
   </div>
+
+  <!-- Terhubung ke app.js -->
+  <script src="app.js"></script>
 </body>
 </html>
