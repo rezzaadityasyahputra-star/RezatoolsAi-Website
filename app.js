@@ -10,7 +10,8 @@ const STORAGE_KEYS = {
   ONBOARDED: 'haloplus_onboarded_v1',
   CUSTOM_GROUPS: 'haloplus_groups_v1',
   ACCOUNT_SLOTS: 'haloplus_account_slots_v1', // { slot1: {...}, slot2: {...} | null }
-  BLOCKED_CONTACTS: 'haloplus_blocked_v1'
+  BLOCKED_CONTACTS: 'haloplus_blocked_v1',
+  HIDDEN_THREADS: 'haloplus_hidden_threads_v1'
 };
 
 // State Aplikasi
@@ -19,17 +20,19 @@ const state = {
   isDark: false,
   animationsEnabled: true,
   isAddingSlot2: false,
-  activeChatPartner: null,   // { name, avatar, bio }
-  selectedOutsideContact: null, // kontak yang ditekan di luar room chat
-  replyingToMessage: null,   // { id, sender_name, preview }
+  activeChatPartner: null,        // { name, avatar, bio }
+  selectedOutsideContact: null,   // kontak yang ditekan di luar room chat
+  replyingToMessage: null,        // { id, sender_name, preview }
   selectedMessageForDelete: null, // objek pesan yang ditekan lama
-  pendingMedia: null,        // { type: 'image' | 'video', dataUrl, name }
-  pendingStatusMedia: null,  // { type: 'image' | 'video', dataUrl }
-  users: [],                 // Dari tabel halo_users
-  messages: [],              // Dari tabel halo_messages
-  statuses: [],              // Dari tabel halo_statuses
-  blockedByMe: [],           // daftar nama yang diblokir oleh akun aktif
-  blockedMeBy: [],           // daftar nama yang memblokir akun aktif
+  pendingMedia: null,             // { type: 'image' | 'video', dataUrl, name }
+  pendingStatusMedia: null,       // { type: 'image' | 'video', dataUrl }
+  users: [],                      // Dari tabel halo_users
+  messages: [],                   // Dari tabel halo_messages
+  statuses: [],                   // Dari tabel halo_statuses
+  blockedByMe: [],                // daftar nama yang diblokir oleh akun aktif
+  blockedMeBy: [],                // daftar nama yang memblokir akun aktif
+  hiddenThreads: [],              // kontak yang disembunyikan dari daftar chat (bukan dihapus di DB)
+  presenceMap: {},                // { [name]: lastActiveTimestampMs }
   profile: {
     id: null,
     username: '',
@@ -52,7 +55,9 @@ const iconMoon = document.getElementById('icon-moon');
 const searchInput = document.getElementById('global-search-input');
 const clearSearchBtn = document.getElementById('clear-search-btn');
 
-// ================= STYLE ANIMASI REPLY, HAPUS KE ATAS & BLOKIR =================
+const defaultMenuDropdownHTML = menuDropdown ? menuDropdown.innerHTML : '';
+
+// ================= STYLE ANIMASI MOTION, REPLY, HAPUS KE ATAS & BLOKIR =================
 (function injectDynamicChatStyles() {
   if (document.getElementById('haloplus-dynamic-chat-styles')) return;
   const st = document.createElement('style');
@@ -60,17 +65,25 @@ const clearSearchBtn = document.getElementById('clear-search-btn');
   st.textContent = `
     .chat-swipe-row {
       position: relative;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
       user-select: none;
       -webkit-user-select: none;
     }
     .chat-bubble-selected {
-      outline: 2px solid #2563EB;
-      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+      outline: 2.5px solid #ef4444;
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.22);
     }
     .outside-contact-selected {
       outline: 2px solid #ef4444;
-      background-color: rgba(254, 226, 226, 0.45) !important;
+      background-color: rgba(254, 226, 226, 0.5) !important;
+      transform: scale(0.99);
+    }
+    #room-trash-btn {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 9999;
+      box-shadow: 0 8px 20px rgba(225, 29, 72, 0.35);
     }
     @keyframes flyUpDelete {
       0% {
@@ -95,14 +108,32 @@ const clearSearchBtn = document.getElementById('clear-search-btn');
       overflow: hidden;
       pointer-events: none;
     }
+    @keyframes contactVanishMotion {
+      0% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+      50% {
+        opacity: 0.4;
+        transform: translateX(28px) scale(0.96);
+      }
+      100% {
+        opacity: 0;
+        transform: translateX(64px) scale(0.9);
+      }
+    }
+    .contact-vanish-motion {
+      animation: contactVanishMotion 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+      pointer-events: none;
+    }
     @keyframes blockBadgePop {
       0% {
         opacity: 0;
-        transform: scale(0.4) rotate(-25deg);
+        transform: scale(0.35) rotate(-28deg);
       }
       65% {
         opacity: 1;
-        transform: scale(1.22) rotate(6deg);
+        transform: scale(1.24) rotate(8deg);
       }
       100% {
         opacity: 1;
@@ -113,20 +144,37 @@ const clearSearchBtn = document.getElementById('clear-search-btn');
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      animation: blockBadgePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: blockBadgePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    @keyframes blockedBannerPulse {
+    @keyframes centerBlockMotion {
       0% {
         opacity: 0;
-        transform: translateY(10px) scale(0.97);
+        transform: scale(0.82) translateY(18px);
+      }
+      65% {
+        opacity: 1;
+        transform: scale(1.03) translateY(-3px);
       }
       100% {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: scale(1) translateY(0);
       }
     }
-    .blocked-room-banner-anim {
-      animation: blockedBannerPulse 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .center-blocked-card-anim {
+      animation: centerBlockMotion 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes statusPulseDot {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.35);
+        opacity: 0.65;
+      }
+    }
+    .online-pulse-dot {
+      animation: statusPulseDot 1.6s ease-in-out infinite;
     }
   `;
   document.head.appendChild(st);
@@ -186,7 +234,7 @@ function toggleAnimations() {
     sw.classList.remove('bg-slate-300');
     sw.classList.add('bg-emerald-600');
     knob.classList.add('translate-x-5');
-    showToast('Semua efek animasi aktif', 'success');
+    showToast('Semua efek animasi & motion aktif', 'success');
   } else {
     document.body.classList.add('reduce-motion');
     sw.classList.remove('bg-emerald-600');
@@ -196,62 +244,56 @@ function toggleAnimations() {
   }
 }
 
-// ================= 4. DROPDOWN MENU TITIK TIGA =================
+// ================= 4. DROPDOWN MENU TITIK TIGA (BERUBAH SAAT KONTAK LUAR DIPILIH) =================
 function closeDropdown() {
   menuDropdown.classList.remove('dropdown-visible');
   menuDropdown.classList.add('dropdown-hidden');
 }
 
-function syncMenuDotsButtonState() {
-  if (!menuDotsBtn) return;
+function renderDropdownContent() {
+  if (!menuDropdown) return;
   if (state.selectedOutsideContact) {
-    menuDotsBtn.classList.add('ring-2', 'ring-rose-500', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-600', 'dark:text-rose-400');
-    menuDotsBtn.setAttribute('title', `Aksi kontak: ${state.selectedOutsideContact}`);
+    const target = state.selectedOutsideContact;
+    const alreadyBlocked = isContactBlockedByMe(target);
+    menuDropdown.innerHTML = `
+      <div class="px-3.5 py-2 border-b border-slate-100 dark:border-slate-700/80 text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 truncate">
+        Aksi Kontak: ${escapeHTML(target)}
+      </div>
+      <button type="button" onclick="closeDropdown(); toggleBlockContact('${escapeHTML(target)}');"
+        class="w-full text-left px-3.5 py-2.5 text-[13px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition-all">
+        <span>🚫</span>
+        <span>${alreadyBlocked ? 'Buka Blokir Kontak' : 'Blokir Kontak'}</span>
+      </button>
+      <button type="button" onclick="closeDropdown(); hideContactThread('${escapeHTML(target)}');"
+        class="w-full text-left px-3.5 py-2.5 text-[13px] font-bold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition-all">
+        <span>🗑️</span>
+        <span>Hapus Pesan</span>
+      </button>
+      <button type="button" onclick="closeDropdown(); clearOutsideContactSelection();"
+        class="w-full text-left px-3.5 py-2 text-[12px] font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-700/80 transition-all">
+        Batal Pilih
+      </button>
+    `;
   } else {
-    menuDotsBtn.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-600', 'dark:text-rose-400');
-    menuDotsBtn.setAttribute('title', 'Menu');
+    menuDropdown.innerHTML = defaultMenuDropdownHTML;
   }
 }
 
-function injectContactActionItemsIntoDropdown() {
-  if (!menuDropdown) return;
-  let actionBox = document.getElementById('outside-contact-menu-actions');
-  if (!actionBox) {
-    actionBox = document.createElement('div');
-    actionBox.id = 'outside-contact-menu-actions';
-    actionBox.className = 'border-b border-slate-100 dark:border-slate-700/80 pb-1.5 mb-1.5';
-    menuDropdown.prepend(actionBox);
+function syncMenuDotsButtonState() {
+  if (!menuDotsBtn) return;
+  if (state.selectedOutsideContact) {
+    menuDotsBtn.classList.add('ring-2', 'ring-rose-500', 'bg-rose-600', 'text-white');
+    menuDotsBtn.setAttribute('title', `Menu Aksi: ${state.selectedOutsideContact}`);
+  } else {
+    menuDotsBtn.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-600', 'text-white');
+    menuDotsBtn.setAttribute('title', 'Menu');
   }
-
-  if (!state.selectedOutsideContact) {
-    actionBox.classList.add('hidden');
-    actionBox.innerHTML = '';
-    return;
-  }
-
-  const target = state.selectedOutsideContact;
-  const alreadyBlocked = isContactBlockedByMe(target);
-  actionBox.classList.remove('hidden');
-  actionBox.innerHTML = `
-    <div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 truncate">
-      Kontak: ${escapeHTML(target)}
-    </div>
-    <button type="button" onclick="closeDropdown(); toggleBlockContact('${escapeHTML(target)}');"
-      class="w-full text-left px-3.5 py-2 text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition-colors">
-      <span>🚫</span>
-      <span>${alreadyBlocked ? 'Buka Blokir Kontak' : 'Blokir Kontak'}</span>
-    </button>
-    <button type="button" onclick="closeDropdown(); deleteConversationWithContact('${escapeHTML(target)}');"
-      class="w-full text-left px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition-colors">
-      <span>🗑️</span>
-      <span>Hapus Pesan</span>
-    </button>
-  `;
+  renderDropdownContent();
 }
 
 menuDotsBtn.addEventListener('click', (e) => {
   e.stopPropagation();
-  injectContactActionItemsIntoDropdown();
+  renderDropdownContent();
   const isHidden = menuDropdown.classList.contains('dropdown-hidden');
   if (isHidden) {
     menuDropdown.classList.remove('dropdown-hidden');
@@ -383,8 +425,9 @@ function renderAvatarHTML(name, avatarData, sizeClass = 'w-11 h-11 text-sm') {
   return `<div class="${sizeClass} rounded-full bg-blue-600 text-white font-bold flex items-center justify-center shrink-0">${getInitials(name)}</div>`;
 }
 
-// ================= HELPER BLOKIR KONTAK (LOKAL + SINKRON PESAN HALO_BLOCK) =================
+// ================= HELPER BLOKIR, SEMBUNYIKAN KONTAK & STATUS ONLINE =================
 const BLOCK_PREFIX = '[[HALO_BLOCK_STATE:';
+const PRESENCE_PREFIX = '[[HALO_PRESENCE:';
 
 function loadBlockedMapFromLocal() {
   try {
@@ -405,23 +448,67 @@ function saveBlockedMapToLocal() {
   } catch (_) {}
 }
 
-function syncBlockStatesFromMessages() {
+function loadHiddenThreadsFromLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.HIDDEN_THREADS) || '{}');
+    const myName = getMyName();
+    state.hiddenThreads = Array.isArray(raw[myName]) ? raw[myName] : [];
+  } catch (_) {
+    state.hiddenThreads = [];
+  }
+}
+
+function saveHiddenThreadsToLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.HIDDEN_THREADS) || '{}');
+    const myName = getMyName();
+    raw[myName] = state.hiddenThreads;
+    localStorage.setItem(STORAGE_KEYS.HIDDEN_THREADS, JSON.stringify(raw));
+  } catch (_) {}
+}
+
+function syncBlockAndPresenceFromMessages() {
   const myName = getMyName();
   const byMeSet = new Set(state.blockedByMe);
   const meBlockedBySet = new Set();
+  const presence = {};
 
   state.messages.forEach(m => {
+    const msgTimeMs = m.created_at ? new Date(m.created_at).getTime() : Date.now();
+    if (m.sender_name && m.msg_type !== 'system_block' && m.msg_type !== 'system_presence') {
+      if (!presence[m.sender_name] || msgTimeMs > presence[m.sender_name]) {
+        presence[m.sender_name] = msgTimeMs;
+      }
+    }
+
+    if (m.msg_type === 'system_presence' && typeof m.content === 'string' && m.content.startsWith(PRESENCE_PREFIX)) {
+      const endIdx = m.content.indexOf(']]');
+      if (endIdx !== -1) {
+        try {
+          const payload = JSON.parse(m.content.slice(PRESENCE_PREFIX.length, endIdx));
+          const ts = Number(payload.ts) || msgTimeMs;
+          if (!presence[m.sender_name] || ts > presence[m.sender_name]) {
+            presence[m.sender_name] = ts;
+          }
+        } catch (_) {}
+      }
+    }
+
     if (m.msg_type === 'system_block' && typeof m.content === 'string' && m.content.startsWith(BLOCK_PREFIX)) {
       const endIdx = m.content.indexOf(']]');
       if (endIdx !== -1) {
         try {
           const payload = JSON.parse(m.content.slice(BLOCK_PREFIX.length, endIdx));
-          if (m.sender_name === myName && payload.target) {
-            if (payload.blocked) byMeSet.add(payload.target);
-            else byMeSet.delete(payload.target);
-          } else if (m.receiver_name === myName && payload.target === myName) {
-            if (payload.blocked) meBlockedBySet.add(m.sender_name);
-            else meBlockedBySet.delete(m.sender_name);
+          const sender = String(m.sender_name || '').trim();
+          const receiver = String(m.receiver_name || '').trim();
+          const target = String(payload.target || '').trim();
+
+          if (sender === myName && target) {
+            if (payload.blocked) byMeSet.add(target);
+            else byMeSet.delete(target);
+          } else if (target === myName || receiver === myName) {
+            if (payload.blocked) meBlockedBySet.add(sender);
+            else meBlockedBySet.delete(sender);
           }
         } catch (_) {}
       }
@@ -430,6 +517,7 @@ function syncBlockStatesFromMessages() {
 
   state.blockedByMe = Array.from(byMeSet);
   state.blockedMeBy = Array.from(meBlockedBySet);
+  state.presenceMap = presence;
   saveBlockedMapToLocal();
 }
 
@@ -446,6 +534,61 @@ function renderBlockedBadgeHTML(anim = true) {
   return `<span class="${animCls} inline-flex items-center justify-center px-1.5 py-0.5 ml-1 rounded-full bg-rose-100 dark:bg-rose-950/80 text-rose-600 dark:text-rose-400 text-[10.5px] font-bold" title="Diblokir">🚫</span>`;
 }
 
+async function broadcastOnlinePresence() {
+  const myName = getMyName();
+  if (!myName || myName === 'Saya') return;
+  const nowMs = Date.now();
+  state.presenceMap[myName] = nowMs;
+
+  try {
+    await sbClient.from('halo_messages').insert([{
+      sender_name: myName,
+      receiver_name: 'SYSTEM_PRESENCE',
+      msg_type: 'system_presence',
+      content: `${PRESENCE_PREFIX}${JSON.stringify({ ts: nowMs })}]`,
+      is_read: true
+    }]);
+  } catch (_) {}
+}
+
+function getPartnerPresenceStatus(partnerName) {
+  if (isBlockedByPartner(partnerName) || isContactBlockedByMe(partnerName)) {
+    return { text: 'Terblokir', isOnline: false, isBlocked: true };
+  }
+
+  const lastMs = state.presenceMap[partnerName];
+  if (!lastMs) {
+    return { text: 'Terakhir dilihat 24 menit lalu', isOnline: false, isBlocked: false };
+  }
+
+  const diffMins = Math.floor((Date.now() - lastMs) / 60000);
+  if (diffMins <= 2) {
+    return { text: 'Online', isOnline: true, isBlocked: false };
+  }
+  if (diffMins < 60) {
+    return { text: `Terakhir dilihat ${diffMins} menit lalu`, isOnline: false, isBlocked: false };
+  }
+  const clockStr = new Date(lastMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return { text: `Terakhir dilihat pukul ${clockStr}`, isOnline: false, isBlocked: false };
+}
+
+function updateRoomPresenceHeader() {
+  if (!state.activeChatPartner) return;
+  const partnerName = state.activeChatPartner.name;
+  const info = getPartnerPresenceStatus(partnerName);
+
+  const subEl = document.getElementById('room-contact-status');
+  if (subEl) {
+    if (info.isBlocked) {
+      subEl.innerHTML = `<span class="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-bold"><span>🚫</span><span>Terblokir</span></span>`;
+    } else if (info.isOnline) {
+      subEl.innerHTML = `<span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-500 online-pulse-dot"></span><span>Online</span></span>`;
+    } else {
+      subEl.innerHTML = `<span class="text-slate-500 dark:text-slate-400 font-medium">${escapeHTML(info.text)}</span>`;
+    }
+  }
+}
+
 // ================= 8. ALUR AWAL: INTRO -> LOGIN/REGISTER -> STEP 2 PROFIL -> STEP 3 LOADING (15 DETIK) =================
 let introTimer = null;
 let loadingInterval = null;
@@ -460,6 +603,7 @@ function initOnboardingFlow() {
       const parsed = JSON.parse(savedSession);
       state.profile = { ...state.profile, ...parsed };
       loadBlockedMapFromLocal();
+      loadHiddenThreadsFromLocal();
       saveActiveToSlot1(state.profile);
       overlay.classList.add('hidden');
       syncProfileUI();
@@ -555,19 +699,22 @@ function finalizeAuthenticatedUser(userData) {
     state.isAddingSlot2 = false;
     state.profile = accObj;
     loadBlockedMapFromLocal();
-    syncBlockStatesFromMessages();
+    loadHiddenThreadsFromLocal();
+    syncBlockAndPresenceFromMessages();
     localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(accObj));
     localStorage.setItem(STORAGE_KEYS.ONBOARDED, 'true');
     document.getElementById('onboarding-overlay').classList.add('hidden');
     syncProfileUI();
     renderChatList(searchInput.value.trim().toLowerCase());
+    broadcastOnlinePresence();
     showToast(`Akun Slot 2 (${accObj.display_name}) ditambahkan & aktif!`, 'success');
     return;
   }
 
   state.profile = accObj;
   loadBlockedMapFromLocal();
-  syncBlockStatesFromMessages();
+  loadHiddenThreadsFromLocal();
+  syncBlockAndPresenceFromMessages();
   saveActiveToSlot1(accObj);
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(accObj));
   showStep2ProfileSetup();
@@ -824,10 +971,12 @@ function switchToAccountSlot(slotNumber) {
 
   state.profile = { ...targetAcc };
   loadBlockedMapFromLocal();
-  syncBlockStatesFromMessages();
+  loadHiddenThreadsFromLocal();
+  syncBlockAndPresenceFromMessages();
   localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
   syncProfileUI();
   renderChatList(searchInput.value.trim().toLowerCase());
+  broadcastOnlinePresence();
   showToast(`Berpindah ke akun: ${state.profile.display_name || state.profile.username}`, 'success');
 }
 
@@ -923,6 +1072,7 @@ async function startSupabaseRealtimeAndLoad() {
     fetchStatuses()
   ]);
   loadCustomGroups();
+  broadcastOnlinePresence();
 
   sbClient.removeAllChannels();
 
@@ -934,16 +1084,18 @@ async function startSupabaseRealtimeAndLoad() {
         if (state.selectedMessageForDelete && String(state.selectedMessageForDelete.id) === String(payload.old.id)) {
           clearSelectionAndTrash();
         }
-        syncBlockStatesFromMessages();
+        syncBlockAndPresenceFromMessages();
         renderChatList(searchInput.value.trim().toLowerCase());
         if (state.activeChatPartner) {
           renderRoomMessages();
+          updateRoomPresenceHeader();
         }
         return;
       }
       await fetchMessages();
       if (state.activeChatPartner) {
         renderRoomMessages();
+        updateRoomPresenceHeader();
       }
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_statuses' }, async (payload) => {
@@ -982,7 +1134,7 @@ async function fetchMessages() {
     .order('created_at', { ascending: true });
 
   state.messages = data || [];
-  syncBlockStatesFromMessages();
+  syncBlockAndPresenceFromMessages();
   renderChatList(searchInput.value.trim().toLowerCase());
 }
 
@@ -996,13 +1148,13 @@ async function fetchStatuses() {
   renderStatusList();
 }
 
-// ================= 10. DAFTAR CHATAN, CENTANG/BLOKIR, REPLY GESER & HAPUS =================
+// ================= 10. DAFTAR CHATAN, CENTANG/BLOKIR, SEMBUNYI KONTAK, REPLY GESER & HAPUS =================
 function getMyName() {
   return state.profile.display_name || state.profile.username || 'Saya';
 }
 
 function renderCheckmarkHTML(msg, myName) {
-  if (msg.sender_name !== myName || msg.msg_type === 'system_block') return '';
+  if (msg.sender_name !== myName || msg.msg_type === 'system_block' || msg.msg_type === 'system_presence') return '';
   if (isContactBlockedByMe(msg.receiver_name)) {
     return renderBlockedBadgeHTML(true);
   }
@@ -1030,7 +1182,6 @@ function clearOutsideContactSelection() {
   state.selectedOutsideContact = null;
   document.querySelectorAll('.outside-contact-selected').forEach(el => el.classList.remove('outside-contact-selected'));
   syncMenuDotsButtonState();
-  injectContactActionItemsIntoDropdown();
 }
 
 function selectOutsideContact(contactName, cardEl) {
@@ -1042,7 +1193,6 @@ function selectOutsideContact(contactName, cardEl) {
   state.selectedOutsideContact = contactName;
   if (cardEl) cardEl.classList.add('outside-contact-selected');
   syncMenuDotsButtonState();
-  injectContactActionItemsIntoDropdown();
   showToast(`Kontak "${contactName}" dipilih • Ketuk titik tiga (⋮)`, 'info');
 }
 
@@ -1072,6 +1222,7 @@ async function toggleBlockContact(contactName) {
   await fetchMessages();
   if (state.activeChatPartner && state.activeChatPartner.name === contactName) {
     renderRoomMessages();
+    updateRoomPresenceHeader();
   }
   showToast(
     nextBlocked ? `Kontak "${contactName}" diblokir` : `Blokir "${contactName}" dibuka`,
@@ -1079,29 +1230,26 @@ async function toggleBlockContact(contactName) {
   );
 }
 
-async function deleteConversationWithContact(contactName) {
-  const myName = getMyName();
-  const relatedMsgs = state.messages.filter(
-    m => (m.sender_name === myName && m.receiver_name === contactName) ||
-         (m.sender_name === contactName && m.receiver_name === myName)
-  );
-
-  if (relatedMsgs.length) {
-    const ids = relatedMsgs.map(m => m.id);
-    await sbClient.from('halo_messages').delete().in('id', ids);
+// Hapus Pesan = menyembunyikan kontak dari daftar chat (tidak menghapus pesan di DB)
+function hideContactThread(contactName) {
+  if (!state.hiddenThreads.includes(contactName)) {
+    state.hiddenThreads.push(contactName);
+    saveHiddenThreadsToLocal();
   }
 
-  state.messages = state.messages.filter(
-    m => !((m.sender_name === myName && m.receiver_name === contactName) ||
-           (m.sender_name === contactName && m.receiver_name === myName))
-  );
-
+  const cardEl = document.querySelector(`[data-outside-contact="${CSS.escape(contactName)}"]`);
   clearOutsideContactSelection();
-  renderChatList(searchInput.value.trim().toLowerCase());
-  if (state.activeChatPartner && state.activeChatPartner.name === contactName) {
-    renderRoomMessages();
+
+  if (cardEl && state.animationsEnabled) {
+    cardEl.classList.add('contact-vanish-motion');
+    setTimeout(() => {
+      renderChatList(searchInput.value.trim().toLowerCase());
+      showToast(`Kontak "${contactName}" disembunyikan dari daftar`, 'success');
+    }, 340);
+  } else {
+    renderChatList(searchInput.value.trim().toLowerCase());
+    showToast(`Kontak "${contactName}" disembunyikan dari daftar`, 'success');
   }
-  showToast(`Pesan dengan "${contactName}" dihapus`, 'success');
 }
 
 function renderChatList(filterQuery = '') {
@@ -1113,9 +1261,12 @@ function renderChatList(filterQuery = '') {
   const partnerMap = new Map();
 
   state.messages.forEach(msg => {
-    if (msg.msg_type === 'system_block') return;
+    if (msg.msg_type === 'system_block' || msg.msg_type === 'system_presence') return;
     if (msg.sender_name === myName || msg.receiver_name === myName) {
       const partner = msg.sender_name === myName ? msg.receiver_name : msg.sender_name;
+      if (!partner || partner.startsWith('GRUP:') || partner === 'SYSTEM_PRESENCE') return;
+      if (state.hiddenThreads.includes(partner)) return;
+
       const previewText =
         msg.msg_type === 'image' ? '📷 Foto' :
         msg.msg_type === 'video' ? '🎥 Video' :
@@ -1131,10 +1282,11 @@ function renderChatList(filterQuery = '') {
   });
 
   state.blockedByMe.forEach(blockedName => {
+    if (state.hiddenThreads.includes(blockedName)) return;
     if (!partnerMap.has(blockedName)) {
       partnerMap.set(blockedName, {
         name: blockedName,
-        lastMsg: 'Kontak diblokir',
+        lastMsg: '🚫 Kontak diblokir',
         time: '',
         lastRawMsg: { sender_name: myName, receiver_name: blockedName, is_read: false }
       });
@@ -1197,7 +1349,7 @@ function attachOutsideContactPressListeners() {
       pressTimer = setTimeout(() => {
         longPressed = true;
         selectOutsideContact(contactName, card);
-      }, 450);
+      }, 420);
     };
 
     const cancel = () => {
@@ -1228,35 +1380,44 @@ function attachOutsideContactPressListeners() {
   });
 }
 
-function ensureRoomTrashAndReplyUI() {
-  const roomView = document.getElementById('chat-room-view');
-  if (!roomView) return;
-
-  // Logo sampah di kanan atas header room chat (tetap tampil selama pesan dipilih)
-  const headerRight = roomView.querySelector('.sticky .flex.items-center.gap-1') || roomView.firstElementChild?.querySelector('.flex.items-center.gap-1');
-  if (headerRight && !document.getElementById('room-trash-btn')) {
-    const trashBtn = document.createElement('button');
+function syncTrashButtonVisibility() {
+  let trashBtn = document.getElementById('room-trash-btn');
+  if (!trashBtn) {
+    trashBtn = document.createElement('button');
     trashBtn.id = 'room-trash-btn';
     trashBtn.type = 'button';
     trashBtn.title = 'Hapus Pesan';
     trashBtn.onclick = promptDeleteSelectedMessage;
-    trashBtn.className = 'hidden ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 transition-all';
+    trashBtn.className = 'hidden ripple-btn w-10 h-10 rounded-full flex items-center justify-center bg-rose-600 hover:bg-rose-700 text-white transition-all';
     trashBtn.innerHTML = `
-      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="3 6 5 6 21 6"/>
         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
       </svg>
     `;
-    headerRight.prepend(trashBtn);
+    document.body.appendChild(trashBtn);
   }
 
-  const trashBtn = document.getElementById('room-trash-btn');
-  if (trashBtn) {
-    if (state.selectedMessageForDelete) {
-      trashBtn.classList.remove('hidden');
-    } else {
-      trashBtn.classList.add('hidden');
-    }
+  if (state.activeChatPartner && state.selectedMessageForDelete) {
+    trashBtn.classList.remove('hidden');
+  } else {
+    trashBtn.classList.add('hidden');
+  }
+}
+
+function ensureRoomTrashAndReplyUI() {
+  const roomView = document.getElementById('chat-room-view');
+  if (!roomView) return;
+
+  syncTrashButtonVisibility();
+
+  // Subtitle status online / terakhir dilihat di header room
+  const contactNameEl = document.getElementById('room-contact-name');
+  if (contactNameEl && !document.getElementById('room-contact-status')) {
+    const statusEl = document.createElement('p');
+    statusEl.id = 'room-contact-status';
+    statusEl.className = 'text-[11px] leading-tight mt-0.5 truncate';
+    contactNameEl.parentNode.appendChild(statusEl);
   }
 
   // Bar preview balasan di atas form input
@@ -1277,25 +1438,24 @@ function ensureRoomTrashAndReplyUI() {
     formEl.parentNode.insertBefore(replyBar, formEl);
   }
 
-  // Banner blokir jika akun aktif diblokir oleh lawan bicara
+  // Kartu blokir di TENGAH room chat saat diblokir oleh lawan bicara
   const container = document.getElementById('room-messages-container');
-  if (container && !document.getElementById('room-blocked-by-partner-banner')) {
-    const banner = document.createElement('div');
-    banner.id = 'room-blocked-by-partner-banner';
-    banner.className = 'hidden my-3 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-center blocked-room-banner-anim';
-    banner.innerHTML = `
-      <div class="w-10 h-10 mx-auto mb-2 rounded-full bg-rose-600 text-white flex items-center justify-center text-lg font-bold shadow-sm">🚫</div>
-      <p id="room-blocked-by-partner-text" class="text-[13px] font-bold text-rose-700 dark:text-rose-300"></p>
+  if (container && !document.getElementById('room-blocked-center-card')) {
+    const centerCard = document.createElement('div');
+    centerCard.id = 'room-blocked-center-card';
+    centerCard.className = 'hidden my-auto mx-auto max-w-xs w-full p-5 rounded-3xl bg-rose-50/95 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-800/80 text-center shadow-lg center-blocked-card-anim';
+    centerCard.innerHTML = `
+      <div class="w-12 h-12 mx-auto mb-2.5 rounded-full bg-rose-600 text-white flex items-center justify-center text-2xl font-bold shadow-md block-icon-anim">🚫</div>
+      <p id="room-blocked-center-text" class="text-[13.5px] font-bold text-rose-700 dark:text-rose-200 leading-snug"></p>
     `;
-    container.parentNode.insertBefore(banner, container.nextSibling);
+    container.parentNode.insertBefore(centerCard, container.nextSibling);
   }
 }
 
 function clearSelectionAndTrash() {
   state.selectedMessageForDelete = null;
-  const trashBtn = document.getElementById('room-trash-btn');
-  if (trashBtn) trashBtn.classList.add('hidden');
   document.querySelectorAll('.chat-bubble-selected').forEach(el => el.classList.remove('chat-bubble-selected'));
+  syncTrashButtonVisibility();
 }
 
 function selectMyMessageForDelete(msgId) {
@@ -1309,8 +1469,7 @@ function selectMyMessageForDelete(msgId) {
   }
 
   state.selectedMessageForDelete = msg;
-  const trashBtn = document.getElementById('room-trash-btn');
-  if (trashBtn) trashBtn.classList.remove('hidden');
+  syncTrashButtonVisibility();
 
   document.querySelectorAll('.chat-bubble-selected').forEach(el => el.classList.remove('chat-bubble-selected'));
   const bubble = document.querySelector(`[data-msg-id="${msg.id}"] .chat-bubble-box`);
@@ -1370,7 +1529,7 @@ async function confirmDeleteMessageForEveryone(msgId) {
 
 function setReplyToMessage(msgId) {
   const msg = state.messages.find(m => String(m.id) === String(msgId));
-  if (!msg || msg.msg_type === 'system_block') return;
+  if (!msg || msg.msg_type === 'system_block' || msg.msg_type === 'system_presence') return;
 
   const preview =
     msg.msg_type === 'image' ? '📷 Foto' :
@@ -1494,6 +1653,11 @@ function attachMessageGestures() {
 
 async function openChatRoom(partnerName) {
   clearOutsideContactSelection();
+  if (state.hiddenThreads.includes(partnerName)) {
+    state.hiddenThreads = state.hiddenThreads.filter(n => n !== partnerName);
+    saveHiddenThreadsToLocal();
+  }
+
   const userObj = state.users.find(u => (u.display_name || u.username) === partnerName);
   state.activeChatPartner = {
     name: partnerName,
@@ -1510,6 +1674,7 @@ async function openChatRoom(partnerName) {
     ? `<img src="${state.activeChatPartner.avatar}" alt="${escapeHTML(partnerName)}" class="w-full h-full object-cover" />`
     : getInitials(partnerName);
 
+  updateRoomPresenceHeader();
   document.getElementById('chat-room-view').classList.remove('hidden');
   renderRoomMessages();
   await markMessagesAsReadInRoom(partnerName);
@@ -1527,12 +1692,14 @@ function showRoomInfoModal() {
   if (!state.activeChatPartner) return;
   const pName = state.activeChatPartner.name;
   const blockedByMe = isContactBlockedByMe(pName);
+  const presence = getPartnerPresenceStatus(pName);
 
   openModal('Info Kontak', `
     <div class="flex items-center gap-3 mb-3">
       ${renderAvatarHTML(pName, state.activeChatPartner.avatar, 'w-12 h-12 text-sm')}
       <div>
         <h4 class="font-bold text-[15px] text-slate-900 dark:text-white">${escapeHTML(pName)}</h4>
+        <p class="text-[11.5px] font-semibold ${presence.isBlocked ? 'text-rose-600' : presence.isOnline ? 'text-emerald-600' : 'text-slate-500'}">${escapeHTML(presence.text)}</p>
         <p class="text-[12px] text-slate-500 dark:text-slate-400">${escapeHTML(state.activeChatPartner.bio)}</p>
       </div>
     </div>
@@ -1590,7 +1757,7 @@ async function sendRoomMessage(e) {
 
   const receiverName = state.activeChatPartner.name;
   if (isBlockedByPartner(receiverName)) {
-    showToast(`Kamu telah diblokir oleh ${receiverName}`, 'info');
+    showToast(`🚫 Kamu telah diblokir oleh ${receiverName}`, 'info');
     return;
   }
 
@@ -1644,29 +1811,31 @@ async function sendRoomMessage(e) {
 function renderRoomMessages() {
   if (!state.activeChatPartner) return;
   ensureRoomTrashAndReplyUI();
+  updateRoomPresenceHeader();
 
   const myName = getMyName();
   const partnerName = state.activeChatPartner.name;
   const container = document.getElementById('room-messages-container');
-  const blockedBanner = document.getElementById('room-blocked-by-partner-banner');
-  const blockedBannerText = document.getElementById('room-blocked-by-partner-text');
+  const blockedCenterCard = document.getElementById('room-blocked-center-card');
+  const blockedCenterText = document.getElementById('room-blocked-center-text');
   const formEl = document.getElementById('chat-room-view')?.querySelector('form[onsubmit*="sendRoomMessage"]');
   const msgInput = document.getElementById('room-message-input');
 
   const amIBlocked = isBlockedByPartner(partnerName);
-  if (blockedBanner && blockedBannerText) {
+  if (blockedCenterCard && blockedCenterText) {
     if (amIBlocked) {
-      blockedBanner.classList.remove('hidden');
-      blockedBannerText.textContent = `🚫 Kamu telah diblokir oleh ${partnerName}. Kamu tidak dapat mengirim pesan ke pengguna ini.`;
+      blockedCenterCard.classList.remove('hidden');
+      blockedCenterText.textContent = `Kamu telah diblokir oleh ${partnerName}. Kamu tidak dapat mengirim pesan.`;
     } else {
-      blockedBanner.classList.add('hidden');
+      blockedCenterCard.classList.add('hidden');
     }
   }
 
   if (formEl && msgInput) {
     if (amIBlocked) {
       msgInput.disabled = true;
-      msgInput.placeholder = `Diblokir oleh ${partnerName}`;
+      msgInput.value = '';
+      msgInput.placeholder = `🚫 Diblokir oleh ${partnerName}`;
       formEl.classList.add('opacity-50', 'pointer-events-none');
     } else {
       msgInput.disabled = false;
@@ -1677,16 +1846,16 @@ function renderRoomMessages() {
 
   const conv = state.messages.filter(m =>
     m.msg_type !== 'system_block' &&
+    m.msg_type !== 'system_presence' &&
     ((m.sender_name === myName && m.receiver_name === partnerName) ||
      (m.sender_name === partnerName && (m.receiver_name === myName || m.receiver_name.startsWith('GRUP:'))))
   );
 
   if (conv.length === 0) {
     container.innerHTML = `<p class="text-center text-[11.5px] text-slate-400 py-8">${
-      amIBlocked
-        ? `🚫 Kamu telah diblokir oleh ${escapeHTML(partnerName)}`
-        : 'Belum ada pesan di ruang ini. Geser pesan ke kiri/kanan untuk balas!'
+      amIBlocked ? '' : 'Belum ada pesan di ruang ini. Geser pesan ke kiri/kanan untuk balas!'
     }</p>`;
+    syncTrashButtonVisibility();
     return;
   }
 
@@ -1746,6 +1915,7 @@ function renderRoomMessages() {
   }).join('');
 
   attachMessageGestures();
+  syncTrashButtonVisibility();
   container.scrollTop = container.scrollHeight;
 }
 
@@ -1816,7 +1986,7 @@ async function handleCreateChat(e) {
   if (!targetName || !msg) return;
 
   if (isBlockedByPartner(targetName)) {
-    showToast(`Kamu telah diblokir oleh ${targetName}`, 'info');
+    showToast(`🚫 Kamu telah diblokir oleh ${targetName}`, 'info');
     return;
   }
 
@@ -1833,6 +2003,8 @@ async function handleCreateChat(e) {
     return;
   }
 
+  state.hiddenThreads = state.hiddenThreads.filter(n => n !== targetName);
+  saveHiddenThreadsToLocal();
   closeModal();
   switchTab(0);
   await fetchMessages();
@@ -1853,10 +2025,12 @@ function openGroupChatRoom(groupName) {
 
   document.getElementById('room-contact-name').textContent = groupName;
   document.getElementById('room-contact-avatar').textContent = getInitials(groupName);
+  const statusEl = document.getElementById('room-contact-status');
+  if (statusEl) statusEl.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-medium">Grup Komunitas</span>`;
   document.getElementById('chat-room-view').classList.remove('hidden');
 
-  const blockedBanner = document.getElementById('room-blocked-by-partner-banner');
-  if (blockedBanner) blockedBanner.classList.add('hidden');
+  const blockedCenterCard = document.getElementById('room-blocked-center-card');
+  if (blockedCenterCard) blockedCenterCard.classList.add('hidden');
   const msgInput = document.getElementById('room-message-input');
   const formEl = document.getElementById('chat-room-view')?.querySelector('form[onsubmit*="sendRoomMessage"]');
   if (msgInput && formEl) {
@@ -2190,4 +2364,8 @@ window.addEventListener('DOMContentLoaded', () => {
   switchTab(0);
   renderAccountSlotsUI();
   initOnboardingFlow();
+  setInterval(() => {
+    broadcastOnlinePresence();
+    updateRoomPresenceHeader();
+  }, 45000);
 });
