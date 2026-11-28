@@ -18,12 +18,14 @@ const state = {
   isDark: false,
   animationsEnabled: true,
   isAddingSlot2: false,
-  activeChatPartner: null, // { name, avatar, bio }
-  pendingMedia: null,    // { type: 'image' | 'video', dataUrl, name }
-  pendingStatusMedia: null, // { type: 'image' | 'video', dataUrl }
-  users: [],             // Dari tabel halo_users
-  messages: [],          // Dari tabel halo_messages
-  statuses: [],          // Dari tabel halo_statuses
+  activeChatPartner: null,   // { name, avatar, bio }
+  replyingToMessage: null,   // { id, sender_name, preview }
+  selectedMessageForDelete: null, // objek pesan yang ditekan lama
+  pendingMedia: null,        // { type: 'image' | 'video', dataUrl, name }
+  pendingStatusMedia: null,  // { type: 'image' | 'video', dataUrl }
+  users: [],                 // Dari tabel halo_users
+  messages: [],              // Dari tabel halo_messages
+  statuses: [],              // Dari tabel halo_statuses
   profile: {
     id: null,
     username: '',
@@ -45,6 +47,49 @@ const iconSun = document.getElementById('icon-sun');
 const iconMoon = document.getElementById('icon-moon');
 const searchInput = document.getElementById('global-search-input');
 const clearSearchBtn = document.getElementById('clear-search-btn');
+
+// ================= STYLE ANIMASI REPLY & HAPUS KE ATAS =================
+(function injectDynamicChatStyles() {
+  if (document.getElementById('haloplus-dynamic-chat-styles')) return;
+  const st = document.createElement('style');
+  st.id = 'haloplus-dynamic-chat-styles';
+  st.textContent = `
+    .chat-swipe-row {
+      position: relative;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .chat-bubble-selected {
+      outline: 2px solid #2563EB;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+    }
+    @keyframes flyUpDelete {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        max-height: 260px;
+      }
+      65% {
+        opacity: 0.45;
+        transform: translateY(-48px) scale(0.94);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-90px) scale(0.85);
+        max-height: 0;
+        margin: 0;
+        padding: 0;
+      }
+    }
+    .msg-deleting-up {
+      animation: flyUpDelete 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+      overflow: hidden;
+      pointer-events: none;
+    }
+  `;
+  document.head.appendChild(st);
+})();
 
 // ================= 1. EFEK RIPPLE GLOBAL =================
 document.addEventListener('click', function (e) {
@@ -588,7 +633,6 @@ function setAccountSlots(slots) {
 function saveActiveToSlot1(acc) {
   if (!acc || !acc.username) return;
   const slots = getAccountSlots();
-  // Jika akun ini adalah slot2, update slot2; kalau bukan, update slot1
   if (slots.slot2 && slots.slot2.username === acc.username) {
     slots.slot2 = { ...acc };
   } else {
@@ -719,7 +763,18 @@ async function startSupabaseRealtimeAndLoad() {
 
   sbClient
     .channel('halo-realtime-channel')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_messages' }, async () => {
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'halo_messages' }, async (payload) => {
+      if (payload.eventType === 'DELETE' && payload.old?.id) {
+        const el = document.querySelector(`[data-msg-id="${payload.old.id}"]`);
+        if (el) {
+          el.classList.add('msg-deleting-up');
+          setTimeout(async () => {
+            await fetchMessages();
+            if (state.activeChatPartner) renderRoomMessages();
+          }, 420);
+          return;
+        }
+      }
       await fetchMessages();
       if (state.activeChatPartner) {
         renderRoomMessages();
@@ -764,7 +819,7 @@ async function fetchStatuses() {
   renderStatusList();
 }
 
-// ================= 10. DAFTAR CHATAN, CENTANG & ROOM CHAT FULL =================
+// ================= 10. DAFTAR CHATAN, CENTANG, REPLY GESER & HAPUS (LOGO SAMPAH KANAN ATAS) =================
 function getMyName() {
   return state.profile.display_name || state.profile.username || 'Saya';
 }
@@ -853,6 +908,249 @@ function renderChatList(filterQuery = '') {
   }).join('');
 }
 
+function ensureRoomTrashAndReplyUI() {
+  const roomView = document.getElementById('chat-room-view');
+  if (!roomView) return;
+
+  // Logo sampah di kanan atas header room chat (muncul saat pesan kita ditekan)
+  const headerRight = roomView.querySelector('.sticky .flex.items-center.gap-1') || roomView.firstElementChild?.querySelector('.flex.items-center.gap-1');
+  if (headerRight && !document.getElementById('room-trash-btn')) {
+    const trashBtn = document.createElement('button');
+    trashBtn.id = 'room-trash-btn';
+    trashBtn.type = 'button';
+    trashBtn.title = 'Hapus Pesan';
+    trashBtn.onclick = promptDeleteSelectedMessage;
+    trashBtn.className = 'hidden ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 transition-all';
+    trashBtn.innerHTML = `
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6"/>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+      </svg>
+    `;
+    headerRight.prepend(trashBtn);
+  }
+
+  // Bar preview balasan di atas form input
+  const formEl = roomView.querySelector('form[onsubmit*="sendRoomMessage"]');
+  if (formEl && !document.getElementById('room-reply-preview-bar')) {
+    const replyBar = document.createElement('div');
+    replyBar.id = 'room-reply-preview-bar';
+    replyBar.className = 'hidden shrink-0 px-3.5 py-2 bg-emerald-50/90 dark:bg-slate-800 border-t border-emerald-200/80 dark:border-slate-700 flex items-center justify-between gap-2';
+    replyBar.innerHTML = `
+      <div class="min-w-0 border-l-4 border-emerald-600 pl-2.5">
+        <p id="room-reply-author" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 truncate">Membalas</p>
+        <p id="room-reply-text" class="text-[12px] text-slate-600 dark:text-slate-300 truncate"></p>
+      </div>
+      <button type="button" onclick="clearReplyTarget()" class="px-2 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 shrink-0">
+        ✕
+      </button>
+    `;
+    formEl.parentNode.insertBefore(replyBar, formEl);
+  }
+}
+
+function clearSelectionAndTrash() {
+  state.selectedMessageForDelete = null;
+  const trashBtn = document.getElementById('room-trash-btn');
+  if (trashBtn) trashBtn.classList.add('hidden');
+  document.querySelectorAll('.chat-bubble-selected').forEach(el => el.classList.remove('chat-bubble-selected'));
+}
+
+function selectMyMessageForDelete(msgId) {
+  const myName = getMyName();
+  const msg = state.messages.find(m => String(m.id) === String(msgId) && m.sender_name === myName);
+  if (!msg) return;
+
+  if (state.selectedMessageForDelete && String(state.selectedMessageForDelete.id) === String(msg.id)) {
+    clearSelectionAndTrash();
+    return;
+  }
+
+  clearSelectionAndTrash();
+  state.selectedMessageForDelete = msg;
+  const trashBtn = document.getElementById('room-trash-btn');
+  if (trashBtn) trashBtn.classList.remove('hidden');
+
+  const bubble = document.querySelector(`[data-msg-id="${msg.id}"] .chat-bubble-box`);
+  if (bubble) bubble.classList.add('chat-bubble-selected');
+  showToast('Pesan dipilih • Ketuk logo sampah di kanan atas', 'info');
+}
+
+function promptDeleteSelectedMessage() {
+  if (!state.selectedMessageForDelete) return;
+  const targetMsg = state.selectedMessageForDelete;
+
+  openModal('Hapus Pesan', `
+    <p class="text-[13px] text-slate-600 dark:text-slate-300 mb-4">
+      Hapus pesan ini untuk semua orang? Pesan akan menghilang ke atas.
+    </p>
+    <div class="flex items-center justify-end gap-2">
+      <button type="button" onclick="closeModal(); clearSelectionAndTrash();"
+        class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[12.5px] font-semibold">
+        Batal
+      </button>
+      <button type="button" onclick="confirmDeleteMessageForEveryone('${escapeHTML(targetMsg.id)}')"
+        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-bold">
+        Hapus Pesan
+      </button>
+    </div>
+  `);
+}
+
+async function confirmDeleteMessageForEveryone(msgId) {
+  closeModal();
+  const rowEl = document.querySelector(`[data-msg-id="${msgId}"]`);
+  if (rowEl) {
+    rowEl.classList.add('msg-deleting-up');
+  }
+
+  const { error } = await sbClient
+    .from('halo_messages')
+    .delete()
+    .eq('id', msgId);
+
+  clearSelectionAndTrash();
+
+  if (error) {
+    showToast(`Gagal menghapus pesan: ${error.message}`, 'info');
+    await fetchMessages();
+    if (state.activeChatPartner) renderRoomMessages();
+    return;
+  }
+
+  setTimeout(async () => {
+    state.messages = state.messages.filter(m => String(m.id) !== String(msgId));
+    renderChatList(searchInput.value.trim().toLowerCase());
+    if (state.activeChatPartner) renderRoomMessages();
+    showToast('Pesan dihapus untuk semua orang', 'success');
+  }, 400);
+}
+
+function setReplyToMessage(msgId) {
+  const msg = state.messages.find(m => String(m.id) === String(msgId));
+  if (!msg) return;
+
+  const preview =
+    msg.msg_type === 'image' ? '📷 Foto' :
+    msg.msg_type === 'video' ? '🎥 Video' :
+    msg.content;
+
+  state.replyingToMessage = {
+    id: msg.id,
+    sender_name: msg.sender_name,
+    preview
+  };
+
+  ensureRoomTrashAndReplyUI();
+  const bar = document.getElementById('room-reply-preview-bar');
+  if (bar) {
+    bar.classList.remove('hidden');
+    document.getElementById('room-reply-author').textContent = `Membalas ${msg.sender_name}`;
+    document.getElementById('room-reply-text').textContent = preview;
+  }
+  document.getElementById('room-message-input')?.focus();
+}
+
+function clearReplyTarget() {
+  state.replyingToMessage = null;
+  const bar = document.getElementById('room-reply-preview-bar');
+  if (bar) bar.classList.add('hidden');
+}
+
+function parseMessagePayload(rawContent = '') {
+  if (typeof rawContent === 'string' && rawContent.startsWith('[[HALO_REPLY:')) {
+    const endIdx = rawContent.indexOf(']]');
+    if (endIdx !== -1) {
+      try {
+        const meta = JSON.parse(rawContent.slice(13, endIdx));
+        const body = rawContent.slice(endIdx + 2);
+        return { reply: meta, body };
+      } catch (_) {}
+    }
+  }
+  return { reply: null, body: rawContent };
+}
+
+function attachMessageGestures() {
+  const rows = document.querySelectorAll('.chat-swipe-row');
+  rows.forEach(row => {
+    const msgId = row.dataset.msgId;
+    const isMine = row.dataset.isMine === 'true';
+    let startX = 0;
+    let currentX = 0;
+    let isDragging = false;
+    let longPressTimer = null;
+
+    const startPress = (clientX) => {
+      startX = clientX;
+      currentX = 0;
+      isDragging = true;
+
+      if (isMine) {
+        clearTimeout(longPressTimer);
+        longPressTimer = setTimeout(() => {
+          isDragging = false;
+          row.style.transform = 'translateX(0px)';
+          selectMyMessageForDelete(msgId);
+        }, 520);
+      }
+    };
+
+    const movePress = (clientX) => {
+      if (!isDragging) return;
+      const dx = clientX - startX;
+      if (Math.abs(dx) > 10) {
+        clearTimeout(longPressTimer);
+      }
+      // Bisa digeser ke kanan maupun ke kiri (maks 56px)
+      currentX = Math.max(-56, Math.min(56, dx));
+      row.style.transform = `translateX(${currentX}px)`;
+    };
+
+    const endPress = () => {
+      clearTimeout(longPressTimer);
+      if (!isDragging) return;
+      isDragging = false;
+      const shouldReply = Math.abs(currentX) >= 36;
+      row.style.transform = 'translateX(0px)';
+      if (shouldReply) {
+        setReplyToMessage(msgId);
+      }
+    };
+
+    row.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) startPress(e.touches[0].clientX);
+    }, { passive: true });
+
+    row.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 1) movePress(e.touches[0].clientX);
+    }, { passive: true });
+
+    row.addEventListener('touchend', endPress);
+    row.addEventListener('touchcancel', endPress);
+
+    row.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      startPress(e.clientX);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (isDragging) movePress(e.clientX);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDragging) endPress();
+    });
+
+    row.addEventListener('contextmenu', (e) => {
+      if (isMine) {
+        e.preventDefault();
+        selectMyMessageForDelete(msgId);
+      }
+    });
+  });
+}
+
 async function openChatRoom(partnerName) {
   const userObj = state.users.find(u => (u.display_name || u.username) === partnerName);
   state.activeChatPartner = {
@@ -861,6 +1159,9 @@ async function openChatRoom(partnerName) {
     bio: userObj?.bio || 'Pengguna Halo+'
   };
   clearRoomMediaAttachment();
+  clearReplyTarget();
+  clearSelectionAndTrash();
+  ensureRoomTrashAndReplyUI();
 
   document.getElementById('room-contact-name').textContent = partnerName;
   document.getElementById('room-contact-avatar').innerHTML = state.activeChatPartner.avatar
@@ -875,6 +1176,8 @@ async function openChatRoom(partnerName) {
 function closeChatRoom() {
   state.activeChatPartner = null;
   clearRoomMediaAttachment();
+  clearReplyTarget();
+  clearSelectionAndTrash();
   document.getElementById('chat-room-view').classList.add('hidden');
 }
 
@@ -943,6 +1246,13 @@ async function sendRoomMessage(e) {
 
   if (!textVal && !state.pendingMedia) return;
 
+  const replyPrefix = state.replyingToMessage
+    ? `[[HALO_REPLY:${JSON.stringify({
+        sender_name: state.replyingToMessage.sender_name,
+        preview: state.replyingToMessage.preview
+      })}]]`
+    : '';
+
   try {
     if (state.pendingMedia) {
       const { error: mediaErr } = await sbClient.from('halo_messages').insert([{
@@ -961,7 +1271,7 @@ async function sendRoomMessage(e) {
         sender_name: myName,
         receiver_name: receiverName,
         msg_type: 'text',
-        content: textVal,
+        content: `${replyPrefix}${textVal}`,
         is_read: false
       }]);
       if (txtErr) throw txtErr;
@@ -969,6 +1279,7 @@ async function sendRoomMessage(e) {
 
     input.value = '';
     clearRoomMediaAttachment();
+    clearReplyTarget();
     await fetchMessages();
     renderRoomMessages();
   } catch (err) {
@@ -978,6 +1289,8 @@ async function sendRoomMessage(e) {
 
 function renderRoomMessages() {
   if (!state.activeChatPartner) return;
+  ensureRoomTrashAndReplyUI();
+
   const myName = getMyName();
   const partnerName = state.activeChatPartner.name;
   const container = document.getElementById('room-messages-container');
@@ -988,21 +1301,33 @@ function renderRoomMessages() {
   );
 
   if (conv.length === 0) {
-    container.innerHTML = `<p class="text-center text-[11.5px] text-slate-400 py-8">Belum ada pesan di ruang ini. Kirim teks, foto, atau video!</p>`;
+    container.innerHTML = `<p class="text-center text-[11.5px] text-slate-400 py-8">Belum ada pesan di ruang ini. Geser pesan ke kiri/kanan untuk balas!</p>`;
     return;
   }
 
   container.innerHTML = conv.map(m => {
     const isMine = m.sender_name === myName;
-    let bodyContent = '';
+    const parsed = m.msg_type === 'text' ? parseMessagePayload(m.content) : { reply: null, body: m.content };
 
+    let bodyContent = '';
     if (m.msg_type === 'image') {
-      bodyContent = `<img src="${m.content}" alt="Foto" class="max-w-[230px] rounded-xl object-cover mb-1" />`;
+      bodyContent = `<img src="${parsed.body}" alt="Foto" class="max-w-[230px] rounded-xl object-cover mb-1" />`;
     } else if (m.msg_type === 'video') {
-      bodyContent = `<video src="${m.content}" controls playsinline class="max-w-[240px] rounded-xl bg-black mb-1"></video>`;
+      bodyContent = `<video src="${parsed.body}" controls playsinline class="max-w-[240px] rounded-xl bg-black mb-1"></video>`;
     } else {
-      bodyContent = `<p class="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeHTML(m.content)}</p>`;
+      bodyContent = `<p class="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">${escapeHTML(parsed.body)}</p>`;
     }
+
+    const replyQuoteHTML = parsed.reply
+      ? `<div class="mb-1.5 px-2.5 py-1.5 rounded-xl text-[11.5px] border-l-4 ${
+          isMine
+            ? 'bg-blue-700/70 border-sky-200 text-blue-50'
+            : 'bg-slate-100 dark:bg-slate-700/70 border-emerald-600 text-slate-700 dark:text-slate-200'
+        }">
+          <p class="font-bold text-[10.5px] truncate">${escapeHTML(parsed.reply.sender_name)}</p>
+          <p class="truncate opacity-90">${escapeHTML(parsed.reply.preview)}</p>
+        </div>`
+      : '';
 
     const checkIcon = isMine
       ? (m.is_read
@@ -1010,14 +1335,20 @@ function renderRoomMessages() {
           : `<span class="check-unread text-[11px] font-bold ml-1" title="Belum dibaca">✓</span>`)
       : '';
 
+    const selectedClass = state.selectedMessageForDelete && String(state.selectedMessageForDelete.id) === String(m.id)
+      ? 'chat-bubble-selected'
+      : '';
+
     return `
-      <div class="flex ${isMine ? 'justify-end' : 'justify-start'} animate-enter">
-        <div class="max-w-[78%] px-3.5 py-2 rounded-2xl shadow-sm ${
+      <div data-msg-id="${escapeHTML(m.id)}" data-is-mine="${isMine}"
+        class="chat-swipe-row flex ${isMine ? 'justify-end' : 'justify-start'} animate-enter">
+        <div class="chat-bubble-box max-w-[78%] px-3.5 py-2 rounded-2xl shadow-sm ${selectedClass} ${
           isMine
             ? 'bg-blue-600 text-white rounded-br-sm'
             : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-100 dark:border-slate-700/70 rounded-bl-sm'
         }">
           ${!isMine ? `<p class="text-[10.5px] font-bold text-blue-600 dark:text-sky-400 mb-0.5">${escapeHTML(m.sender_name)}</p>` : ''}
+          ${replyQuoteHTML}
           ${bodyContent}
           <span class="flex items-center justify-end text-[10px] mt-1 ${isMine ? 'text-blue-100' : 'text-slate-400'}">
             ${formatTime(m.created_at)}${checkIcon}
@@ -1027,6 +1358,7 @@ function renderRoomMessages() {
     `;
   }).join('');
 
+  attachMessageGestures();
   container.scrollTop = container.scrollHeight;
 }
 
@@ -1122,6 +1454,10 @@ function openGroupChatRoom(groupName) {
     bio: 'Ruang Grup Komunitas Halo+'
   };
   clearRoomMediaAttachment();
+  clearReplyTarget();
+  clearSelectionAndTrash();
+  ensureRoomTrashAndReplyUI();
+
   document.getElementById('room-contact-name').textContent = groupName;
   document.getElementById('room-contact-avatar').textContent = getInitials(groupName);
   document.getElementById('chat-room-view').classList.remove('hidden');
@@ -1129,16 +1465,19 @@ function openGroupChatRoom(groupName) {
   const container = document.getElementById('room-messages-container');
   const groupMsgs = state.messages.filter(m => m.receiver_name === `GRUP:${groupName}`);
   container.innerHTML = groupMsgs.length
-    ? groupMsgs.map(m => `
-        <div class="flex ${m.sender_name === getMyName() ? 'justify-end' : 'justify-start'}">
-          <div class="max-w-[78%] px-3.5 py-2 rounded-2xl ${m.sender_name === getMyName() ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white'}">
-            <p class="text-[10.5px] font-bold opacity-80">${escapeHTML(m.sender_name)}</p>
-            ${m.msg_type === 'image' ? `<img src="${m.content}" class="max-w-[220px] rounded-xl mt-1" />` :
-              m.msg_type === 'video' ? `<video src="${m.content}" controls class="max-w-[230px] rounded-xl mt-1"></video>` :
-              `<p class="text-[13.5px]">${escapeHTML(m.content)}</p>`}
+    ? groupMsgs.map(m => {
+        const parsed = m.msg_type === 'text' ? parseMessagePayload(m.content) : { reply: null, body: m.content };
+        return `
+          <div class="flex ${m.sender_name === getMyName() ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[78%] px-3.5 py-2 rounded-2xl ${m.sender_name === getMyName() ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white'}">
+              <p class="text-[10.5px] font-bold opacity-80">${escapeHTML(m.sender_name)}</p>
+              ${m.msg_type === 'image' ? `<img src="${parsed.body}" class="max-w-[220px] rounded-xl mt-1" />` :
+                m.msg_type === 'video' ? `<video src="${parsed.body}" controls class="max-w-[230px] rounded-xl mt-1"></video>` :
+                `<p class="text-[13.5px]">${escapeHTML(parsed.body)}</p>`}
+            </div>
           </div>
-        </div>
-      `).join('')
+        `;
+      }).join('')
     : `<p class="text-center text-[11.5px] text-slate-400 py-8">Selamat datang di ${escapeHTML(groupName)}!</p>`;
 }
 
@@ -1205,7 +1544,7 @@ function handleCreateGroup(e) {
   showToast(`Grup "${gName}" berhasil dibuat`, 'success');
 }
 
-// ================= 12. STATUS (TEKS, FOTO, VIDEO) & STATUS VIEWER =================
+// ================= 12. STATUS (TEKS, FOTO, VIDEO) & STATUS VIEWER (TETAP DI HALAMAN STATUS) =================
 function openNewStatusModal() {
   state.pendingStatusMedia = null;
   openModal('Buat Status (Teks / Foto / Video)', `
@@ -1277,6 +1616,7 @@ async function handlePostStatus(e) {
   state.pendingStatusMedia = null;
   document.getElementById('my-status-subtitle').textContent = `Baru saja • ${caption || (media.type === 'video' ? 'Video' : 'Foto')}`;
   closeModal();
+  switchTab(1); // Tetap berada di dalam halaman Status seperti Status WA
   await fetchStatuses();
   showToast('Status dibagikan ke semua pengguna!', 'success');
 }
