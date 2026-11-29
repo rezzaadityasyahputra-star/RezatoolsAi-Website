@@ -4,11 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Halo+ — Pesan Instan Modern</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
@@ -61,6 +58,48 @@
     ::-webkit-scrollbar-thumb {
       background: rgba(148, 163, 184, 0.35);
       border-radius: 9999px;
+    }
+
+    /* ================= SHIMMER & SKELETON SCREEN ================= */
+    @keyframes shimmerSweep {
+      0% {
+        transform: translateX(-100%);
+      }
+      100% {
+        transform: translateX(100%);
+      }
+    }
+
+    .shimmer-box {
+      position: relative;
+      overflow: hidden;
+      background-color: #e2e8f0;
+    }
+    .dark .shimmer-box {
+      background-color: #1e293b;
+    }
+
+    .shimmer-box::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.55) 50%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      animation: shimmerSweep 1.35s infinite ease-in-out;
+    }
+
+    .dark .shimmer-box::after {
+      background: linear-gradient(
+        90deg,
+        rgba(148, 163, 184, 0) 0%,
+        rgba(148, 163, 184, 0.16) 50%,
+        rgba(148, 163, 184, 0) 100%
+      );
     }
 
     .ripple-btn {
@@ -218,7 +257,6 @@
       transform: scale(0.96);
     }
 
-    /* Centang status pesan: cokelat = belum dibaca, biru-hijau = sudah dibaca */
     .check-unread {
       color: #92400E;
     }
@@ -243,7 +281,7 @@
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex justify-center">
 
-  <!-- ================= OVERLAY INTRO -> LOGIN/REGISTER -> STEP 2 PROFIL -> STEP 3 LOADING (15 DETIK) ================= -->
+  <!-- ================= OVERLAY INTRO -> LOGIN/REGISTER -> STEP 2 PROFIL -> STEP 3 LOADING (NEW LOGIN 7 DETIK) ================= -->
   <div id="onboarding-overlay" class="fixed inset-0 z-50 flex justify-center bg-slate-100 dark:bg-slate-950 transition-opacity duration-500">
     <div class="w-full max-w-[450px] min-h-screen bg-white dark:bg-slate-900 shadow-2xl flex flex-col justify-between p-6 relative overflow-hidden">
 
@@ -266,7 +304,7 @@
         </button>
       </div>
 
-      <!-- STEP 1: LOGIN / REGISTER (NAMA & PASSWORD / KONFIRMASI PASSWORD) -->
+      <!-- STEP 1: LOGIN / REGISTER -->
       <div id="step-auth" class="hidden flex-1 flex flex-col justify-center animate-enter">
         <div class="flex items-center justify-between mb-5">
           <div class="flex items-center gap-2.5">
@@ -338,7 +376,7 @@
         </form>
       </div>
 
-      <!-- STEP 2: MASUKAN NAMA DI ATAS NAMA ADA PROFIL BISA DIGANTI DI GALERI -->
+      <!-- STEP 2: PROFIL & NAMA -->
       <div id="step-profile-setup" class="hidden flex-1 flex flex-col justify-center items-center text-center animate-enter">
         <span class="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-sky-400 text-[11.5px] font-bold mb-4">
           Langkah 2 dari 3 • Profil Akun
@@ -367,24 +405,32 @@
         </button>
       </div>
 
-      <!-- STEP 3: LOADING MEMUAT SELESAI SEKITAR 15 DETIK -->
+      <!-- STEP 3: SHIMMER & SKELETON LOADING NEW LOGIN (7 DETIK) -->
       <div id="step-loading" class="hidden flex-1 flex flex-col justify-center items-center text-center animate-enter">
-        <div class="w-20 h-20 rounded-3xl bg-blue-50 dark:bg-slate-800 flex items-center justify-center mb-5 border border-blue-100 dark:border-slate-700">
-          <svg class="w-10 h-10 text-blue-600 dark:text-sky-400 animate-spin" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.2"/>
-            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
+        <div class="w-full max-w-[320px] p-4 rounded-3xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 mb-5 text-left space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl shimmer-box shrink-0"></div>
+            <div class="flex-1 space-y-2">
+              <div class="h-3.5 w-2/3 rounded-full shimmer-box"></div>
+              <div class="h-2.5 w-1/2 rounded-full shimmer-box"></div>
+            </div>
+          </div>
+          <div class="space-y-2 pt-1">
+            <div class="h-11 w-full rounded-2xl shimmer-box"></div>
+            <div class="h-11 w-full rounded-2xl shimmer-box"></div>
+            <div class="h-11 w-4/5 rounded-2xl shimmer-box"></div>
+          </div>
         </div>
 
-        <h3 class="font-display font-bold text-[19px] text-slate-900 dark:text-white">Menyiapkan Halo+ Real-Time...</h3>
-        <p id="loading-status-text" class="text-[12.5px] text-slate-500 dark:text-slate-400 mt-1.5">
+        <h3 class="font-display font-bold text-[18px] text-slate-900 dark:text-white">Menyiapkan Akun Baru...</h3>
+        <p id="loading-status-text" class="text-[12.5px] text-slate-500 dark:text-slate-400 mt-1">
           Menghubungkan ke Supabase & menyinkronkan data
         </p>
 
-        <div class="w-full max-w-[290px] mt-6">
+        <div class="w-full max-w-[290px] mt-5">
           <div class="flex justify-between text-[11.5px] font-semibold text-blue-600 dark:text-sky-400 mb-1.5">
-            <span>Memuat data</span>
-            <span id="loading-percent-label">0% • 15d</span>
+            <span>Memuat akun baru</span>
+            <span id="loading-percent-label">0% • 7d</span>
           </div>
           <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden p-0.5">
             <div id="loading-progress-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 transition-all duration-300" style="width: 0%;"></div>
@@ -528,6 +574,35 @@
             </button>
           </div>
 
+          <!-- Skeleton Shimmer Muat Pesan Akun Sudah Login (3 detik) / Beralih Akun (5 detik) -->
+          <div id="chat-skeleton-loader" class="hidden space-y-2.5 py-1">
+            <div class="flex items-center justify-between px-1">
+              <span id="chat-skeleton-label" class="text-[11.5px] font-semibold text-blue-600 dark:text-sky-400">Memuat pesan...</span>
+              <span id="chat-skeleton-timer" class="text-[11px] font-bold text-slate-400">3d</span>
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <div class="w-11 h-11 rounded-full shimmer-box shrink-0"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-3.5 w-2/5 rounded-full shimmer-box"></div>
+                <div class="h-2.5 w-4/5 rounded-full shimmer-box"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <div class="w-11 h-11 rounded-full shimmer-box shrink-0"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-3.5 w-1/2 rounded-full shimmer-box"></div>
+                <div class="h-2.5 w-3/4 rounded-full shimmer-box"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <div class="w-11 h-11 rounded-full shimmer-box shrink-0"></div>
+              <div class="flex-1 space-y-2">
+                <div class="h-3.5 w-1/3 rounded-full shimmer-box"></div>
+                <div class="h-2.5 w-2/3 rounded-full shimmer-box"></div>
+              </div>
+            </div>
+          </div>
+
           <div id="empty-chat-state" class="animate-enter flex flex-col items-center justify-center text-center py-10 px-4 rounded-3xl bg-gradient-to-b from-blue-50/70 to-slate-50/50 dark:from-slate-800/50 dark:to-slate-800/20 border border-blue-100/80 dark:border-slate-800 mt-2">
             <div class="animate-float w-24 h-24 rounded-3xl bg-white dark:bg-slate-800 shadow-lg shadow-blue-500/10 flex items-center justify-center mb-4 border border-blue-100 dark:border-slate-700">
               <svg class="w-12 h-12 text-blue-600 dark:text-sky-400" viewBox="0 0 64 64" fill="none">
@@ -643,7 +718,7 @@
           </div>
         </section>
 
-        <!-- HALAMAN 4: PROFILE (GANTI PROFIL + 2 SLOT AKUN) -->
+        <!-- HALAMAN 4: PROFILE -->
         <section id="page-profile" class="page-slide px-4 pt-3">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-[13px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">Profil Saya</h2>
@@ -679,7 +754,7 @@
             </div>
           </div>
 
-          <!-- 2 SLOT AKUN (SLOT 1: AKUN SEKARANG, SLOT 2: KOSONG / LOGIN DULU LALU BISA DIPINDAHI) -->
+          <!-- 2 SLOT AKUN -->
           <div class="mt-4">
             <div class="flex items-center justify-between mb-2">
               <p class="text-[11.5px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">2 Slot Akun</p>
@@ -690,7 +765,6 @@
             </div>
 
             <div class="grid grid-cols-2 gap-2">
-              <!-- Slot 1: Akun Sekarang -->
               <div id="account-slot-1" onclick="switchToAccountSlot(1)"
                 class="cursor-pointer p-3 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border-2 border-blue-500/70 transition-all">
                 <div class="flex items-center justify-between mb-1.5">
@@ -705,7 +779,6 @@
                 </div>
               </div>
 
-              <!-- Slot 2: Awal Kosong -> Setelah Login Terisi & Bisa Disentuh untuk Pindah -->
               <div id="account-slot-2" onclick="handleSlot2Click()"
                 class="cursor-pointer p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 transition-all">
                 <div class="flex items-center justify-between mb-1.5">
@@ -787,12 +860,10 @@
       </div>
     </main>
 
-    <!-- ================= ROOM CHAT FULL (RAPIH, TIDAK BERTABRAKAN, TOMBOL KIRI & ATAS, FOTO + VIDEO + CENTANG) ================= -->
+    <!-- ================= ROOM CHAT FULL ================= -->
     <div id="chat-room-view" class="hidden fixed inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[450px] z-40 bg-white dark:bg-slate-900 flex flex-col border-x border-slate-200/70 dark:border-slate-800/80">
-      <!-- Header Room Chat -->
       <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-100 dark:border-slate-800">
         <div class="flex items-center gap-2 min-w-0">
-          <!-- Tombol Kiri -->
           <button type="button" onclick="closeChatRoom()" aria-label="Kembali"
             class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
@@ -810,7 +881,6 @@
           </div>
         </div>
 
-        <!-- Tombol Atas -->
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="showRoomInfoModal()" aria-label="Info Kontak Atas"
             class="ripple-btn w-9 h-9 rounded-full flex items-center justify-center bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-sky-400">
@@ -823,12 +893,10 @@
         </div>
       </div>
 
-      <!-- Kolom Chatan (Scrollable terpisah agar tidak bertabrakan) -->
       <div id="room-messages-container" class="flex-1 overflow-y-auto px-3.5 py-4 pb-6 space-y-2.5 bg-slate-50/70 dark:bg-slate-950/50">
         <p class="text-center text-[11.5px] text-slate-400 py-4">Belum ada pesan. Kirim teks, foto, atau video!</p>
       </div>
 
-      <!-- Preview Media Sebelum Kirim -->
       <div id="room-media-preview-bar" class="hidden shrink-0 px-3.5 py-2 bg-blue-50/90 dark:bg-slate-800 border-t border-blue-100 dark:border-slate-700 flex items-center justify-between gap-2">
         <div id="room-media-preview-content" class="flex items-center gap-2 min-w-0"></div>
         <button type="button" onclick="clearRoomMediaAttachment()" class="px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 text-[11.5px] font-bold shrink-0">
@@ -836,7 +904,6 @@
         </button>
       </div>
 
-      <!-- Input Bar Bawah Room Chat -->
       <form onsubmit="sendRoomMessage(event)" class="shrink-0 p-2.5 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
         <input id="chat-photo-input" type="file" accept="image/*" class="hidden" onchange="handleRoomMediaSelect(event, 'image')" />
         <input id="chat-video-input" type="file" accept="video/*" class="hidden" onchange="handleRoomMediaSelect(event, 'video')" />
@@ -931,7 +998,6 @@
 
   </div>
 
-  <!-- Terhubung ke app.js -->
   <script src="app.js"></script>
 </body>
 </html>
