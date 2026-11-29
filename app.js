@@ -4,12 +4,17 @@ const SUPABASE_KEY = 'sb_publishable_qMTAYjMOjv0rJdkryqsj1w_h0xCzmd3';
 
 const sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// Kunci localStorage (sekali login saja, profil setup selesai & 2 slot akun)
+// Durasi shimmer & skeleton (detik)
+const DURATION_EXISTING_LOGIN_MESSAGES_SEC = 3; // Memuat pesan akun yang sudah login: 3 detik
+const DURATION_SWITCH_ACCOUNT_SEC = 5;          // Beralih akun: 5 detik
+const DURATION_NEW_LOGIN_SEC = 7;               // New login / buat akun baru: 7 detik
+
+// Kunci localStorage
 const STORAGE_KEYS = {
   SESSION: 'haloplus_session_v1',
   ONBOARDED: 'haloplus_onboarded_v1',
   CUSTOM_GROUPS: 'haloplus_groups_v1',
-  ACCOUNT_SLOTS: 'haloplus_account_slots_v1', // { slot1: {...}, slot2: {...} | null }
+  ACCOUNT_SLOTS: 'haloplus_account_slots_v1',
   BLOCKED_CONTACTS: 'haloplus_blocked_v1',
   HIDDEN_THREADS: 'haloplus_hidden_threads_v1'
 };
@@ -20,19 +25,20 @@ const state = {
   isDark: false,
   animationsEnabled: true,
   isAddingSlot2: false,
-  activeChatPartner: null,        // { name, avatar, bio }
-  selectedOutsideContact: null,   // kontak yang ditekan di luar room chat
-  replyingToMessage: null,        // { id, sender_name, preview }
-  selectedMessageForDelete: null, // objek pesan yang ditekan lama
-  pendingMedia: null,             // { type: 'image' | 'video', dataUrl, name }
-  pendingStatusMedia: null,       // { type: 'image' | 'video', dataUrl }
-  users: [],                      // Dari tabel halo_users
-  messages: [],                   // Dari tabel halo_messages
-  statuses: [],                   // Dari tabel halo_statuses
-  blockedByMe: [],                // daftar nama yang diblokir oleh akun aktif
-  blockedMeBy: [],                // daftar nama yang memblokir akun aktif
-  hiddenThreads: [],              // kontak yang disembunyikan dari daftar chat (bukan dihapus di DB)
-  presenceMap: {},                // { [name]: lastActiveTimestampMs }
+  isSkeletonLoading: false,
+  activeChatPartner: null,
+  selectedOutsideContact: null,
+  replyingToMessage: null,
+  selectedMessageForDelete: null,
+  pendingMedia: null,
+  pendingStatusMedia: null,
+  users: [],
+  messages: [],
+  statuses: [],
+  blockedByMe: [],
+  blockedMeBy: [],
+  hiddenThreads: [],
+  presenceMap: {},
   profile: {
     id: null,
     username: '',
@@ -56,6 +62,86 @@ const searchInput = document.getElementById('global-search-input');
 const clearSearchBtn = document.getElementById('clear-search-btn');
 
 const defaultMenuDropdownHTML = menuDropdown ? menuDropdown.innerHTML : '';
+
+// ================= SHIMMER SKELETON CONTROLLER (3s / 5s / 7s) =================
+let messageSkeletonTimer = null;
+let switchAccountSkeletonTimer = null;
+
+function runChatSkeletonDuration(seconds, labelText, onDone) {
+  clearInterval(messageSkeletonTimer);
+  const skelEl = document.getElementById('chat-skeleton-loader');
+  const labelEl = document.getElementById('chat-skeleton-label');
+  const timerEl = document.getElementById('chat-skeleton-timer');
+  const emptyEl = document.getElementById('empty-chat-state');
+  const listEl = document.getElementById('chat-list-container');
+
+  state.isSkeletonLoading = true;
+  if (emptyEl) emptyEl.classList.add('hidden');
+  if (listEl) listEl.classList.add('hidden');
+  if (skelEl) skelEl.classList.remove('hidden');
+  if (labelEl) labelEl.textContent = labelText;
+
+  let remaining = seconds;
+  if (timerEl) timerEl.textContent = `${remaining}d`;
+
+  messageSkeletonTimer = setInterval(() => {
+    remaining -= 1;
+    if (timerEl) timerEl.textContent = `${Math.max(0, remaining)}d`;
+    if (remaining <= 0) {
+      clearInterval(messageSkeletonTimer);
+      state.isSkeletonLoading = false;
+      if (skelEl) skelEl.classList.add('hidden');
+      if (typeof onDone === 'function') onDone();
+      renderChatList(searchInput.value.trim().toLowerCase());
+    }
+  }, 1000);
+}
+
+function showAccountSwitchShimmerModal(targetName, seconds = DURATION_SWITCH_ACCOUNT_SEC, onComplete) {
+  clearInterval(switchAccountSkeletonTimer);
+  openModal('Mengalihkan Akun', `
+    <div class="space-y-3 py-1">
+      <div class="flex items-center justify-between text-[12px] font-semibold">
+        <span class="text-blue-600 dark:text-sky-400">Beralih ke ${escapeHTML(targetName)}...</span>
+        <span id="switch-acc-countdown" class="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-slate-800 text-blue-700 dark:text-sky-300 font-bold">${seconds}d</span>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-2.5">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-full shimmer-box shrink-0"></div>
+          <div class="flex-1 space-y-2">
+            <div class="h-3 w-3/5 rounded-full shimmer-box"></div>
+            <div class="h-2.5 w-2/5 rounded-full shimmer-box"></div>
+          </div>
+        </div>
+        <div class="h-9 w-full rounded-xl shimmer-box"></div>
+        <div class="h-9 w-4/5 rounded-xl shimmer-box"></div>
+      </div>
+
+      <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+        <div id="switch-acc-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-300" style="width: 0%;"></div>
+      </div>
+    </div>
+  `);
+
+  let elapsed = 0;
+  const barEl = document.getElementById('switch-acc-bar');
+  const countEl = document.getElementById('switch-acc-countdown');
+
+  switchAccountSkeletonTimer = setInterval(() => {
+    elapsed += 1;
+    const pct = Math.min(100, Math.round((elapsed / seconds) * 100));
+    const rem = Math.max(0, seconds - elapsed);
+    if (barEl) barEl.style.width = `${pct}%`;
+    if (countEl) countEl.textContent = `${rem}d`;
+
+    if (elapsed >= seconds) {
+      clearInterval(switchAccountSkeletonTimer);
+      closeModal();
+      if (typeof onComplete === 'function') onComplete();
+    }
+  }, 1000);
+}
 
 // ================= STYLE ANIMASI MOTION, REPLY, HAPUS KE ATAS & BLOKIR =================
 (function injectDynamicChatStyles() {
@@ -244,7 +330,7 @@ function toggleAnimations() {
   }
 }
 
-// ================= 4. DROPDOWN MENU TITIK TIGA (BERUBAH SAAT KONTAK LUAR DIPILIH) =================
+// ================= 4. DROPDOWN MENU TITIK TIGA =================
 function closeDropdown() {
   menuDropdown.classList.remove('dropdown-visible');
   menuDropdown.classList.add('dropdown-hidden');
@@ -392,6 +478,7 @@ function openModal(title, bodyHTML) {
 }
 
 function closeModal() {
+  clearInterval(switchAccountSkeletonTimer);
   const modal = document.getElementById('custom-modal');
   const card = document.getElementById('modal-card');
   modal.classList.add('opacity-0');
@@ -589,7 +676,7 @@ function updateRoomPresenceHeader() {
   }
 }
 
-// ================= 8. ALUR AWAL: INTRO -> LOGIN/REGISTER -> STEP 2 PROFIL -> STEP 3 LOADING (15 DETIK) =================
+// ================= 8. ALUR AWAL (SUDAH LOGIN = 3 DETIK PESAN | NEW LOGIN = 7 DETIK) =================
 let introTimer = null;
 let loadingInterval = null;
 
@@ -607,7 +694,10 @@ function initOnboardingFlow() {
       saveActiveToSlot1(state.profile);
       overlay.classList.add('hidden');
       syncProfileUI();
-      startSupabaseRealtimeAndLoad();
+      startSupabaseRealtimeAndLoad({
+        chatSkeletonSec: DURATION_EXISTING_LOGIN_MESSAGES_SEC,
+        chatSkeletonLabel: 'Memuat pesan akun yang sudah login...'
+      });
       return;
     } catch (_) {
       localStorage.removeItem(STORAGE_KEYS.SESSION);
@@ -705,9 +795,11 @@ function finalizeAuthenticatedUser(userData) {
     localStorage.setItem(STORAGE_KEYS.ONBOARDED, 'true');
     document.getElementById('onboarding-overlay').classList.add('hidden');
     syncProfileUI();
-    renderChatList(searchInput.value.trim().toLowerCase());
-    broadcastOnlinePresence();
-    showToast(`Akun Slot 2 (${accObj.display_name}) ditambahkan & aktif!`, 'success');
+    switchTab(0);
+    runChatSkeletonDuration(DURATION_SWITCH_ACCOUNT_SEC, `Memuat pesan akun ${accObj.display_name}...`, () => {
+      broadcastOnlinePresence();
+      showToast(`Akun Slot 2 (${accObj.display_name}) ditambahkan & aktif!`, 'success');
+    });
     return;
   }
 
@@ -861,20 +953,20 @@ async function completeStep2ToStep3() {
       .eq('id', state.profile.id);
   }
 
-  showStep3Loading15Seconds();
+  showStep3LoadingNewLogin7Seconds();
 }
 
-function showStep3Loading15Seconds() {
+function showStep3LoadingNewLogin7Seconds() {
   document.getElementById('step-profile-setup').classList.add('hidden');
   document.getElementById('step-loading').classList.remove('hidden');
 
-  const totalSeconds = 15;
+  const totalSeconds = DURATION_NEW_LOGIN_SEC; // 7 detik
   let elapsed = 0;
   const bar = document.getElementById('loading-progress-bar');
   const label = document.getElementById('loading-percent-label');
   const statusText = document.getElementById('loading-status-text');
 
-  startSupabaseRealtimeAndLoad();
+  startSupabaseRealtimeAndLoad({ skipSkeleton: true });
 
   clearInterval(loadingInterval);
   loadingInterval = setInterval(() => {
@@ -885,12 +977,12 @@ function showStep3Loading15Seconds() {
     bar.style.width = `${pct}%`;
     label.textContent = `${pct}% • ${remaining}d`;
 
-    if (elapsed < 5) {
-      statusText.textContent = 'Menghubungkan ke server Supabase...';
-    } else if (elapsed < 11) {
-      statusText.textContent = 'Menyinkronkan pesan, foto, video & status pengguna...';
+    if (elapsed < 3) {
+      statusText.textContent = 'Menghubungkan akun baru ke Supabase...';
+    } else if (elapsed < 6) {
+      statusText.textContent = 'Menyiapkan ruang chat, kontak & status...';
     } else {
-      statusText.textContent = 'Menyiapkan antarmuka Halo+...';
+      statusText.textContent = 'Menyelesaikan tampilan Halo+...';
     }
 
     if (elapsed >= totalSeconds) {
@@ -902,6 +994,7 @@ function showStep3Loading15Seconds() {
         overlay.classList.add('hidden');
         overlay.classList.remove('opacity-0');
         syncProfileUI();
+        renderChatList(searchInput.value.trim().toLowerCase());
         switchTab(0);
         showToast(`Selamat datang di Halo+, ${state.profile.display_name}!`, 'success');
       }, 350);
@@ -922,7 +1015,7 @@ function logoutAccount() {
   initOnboardingFlow();
 }
 
-// ================= 8B. 2 SLOT AKUN DI PROFILE =================
+// ================= 8B. 2 SLOT AKUN DI PROFILE (BERALIH AKUN = 5 DETIK) =================
 function getAccountSlots() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.ACCOUNT_SLOTS) || '{}');
@@ -968,16 +1061,21 @@ function switchToAccountSlot(slotNumber) {
   const slots = getAccountSlots();
   const targetAcc = slotNumber === 2 ? slots.slot2 : slots.slot1;
   if (!targetAcc) return;
+  if (state.profile.username === targetAcc.username) return;
 
-  state.profile = { ...targetAcc };
-  loadBlockedMapFromLocal();
-  loadHiddenThreadsFromLocal();
-  syncBlockAndPresenceFromMessages();
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
-  syncProfileUI();
-  renderChatList(searchInput.value.trim().toLowerCase());
-  broadcastOnlinePresence();
-  showToast(`Berpindah ke akun: ${state.profile.display_name || state.profile.username}`, 'success');
+  const targetName = targetAcc.display_name || targetAcc.username;
+
+  showAccountSwitchShimmerModal(targetName, DURATION_SWITCH_ACCOUNT_SEC, async () => {
+    state.profile = { ...targetAcc };
+    loadBlockedMapFromLocal();
+    loadHiddenThreadsFromLocal();
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.profile));
+    syncProfileUI();
+    await fetchMessages();
+    renderChatList(searchInput.value.trim().toLowerCase());
+    broadcastOnlinePresence();
+    showToast(`Berpindah ke akun: ${targetName}`, 'success');
+  });
 }
 
 function renderAccountSlotsUI() {
@@ -992,7 +1090,7 @@ function renderAccountSlotsUI() {
   if (activeAcc && (activeAcc.display_name || activeAcc.username)) {
     const name1 = activeAcc.display_name || activeAcc.username;
     document.getElementById('slot1-name').textContent = name1;
-    document.getElementById('slot1-sub').textContent = !isSlot2Active ? 'Sedang aktif' : 'Ketuk untuk pindah';
+    document.getElementById('slot1-sub').textContent = !isSlot2Active ? 'Sedang aktif' : 'Ketuk untuk pindah (5d)';
     document.getElementById('slot1-avatar').innerHTML = activeAcc.avatar_data
       ? `<img src="${activeAcc.avatar_data}" class="w-full h-full object-cover" />`
       : getInitials(name1);
@@ -1004,7 +1102,7 @@ function renderAccountSlotsUI() {
     document.getElementById('slot2-badge').className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white';
     document.getElementById('slot2-name').textContent = name2;
     document.getElementById('slot2-name').className = 'text-[12.5px] font-bold text-slate-900 dark:text-white truncate';
-    document.getElementById('slot2-sub').textContent = isSlot2Active ? 'Sedang aktif' : 'Ketuk untuk pindah';
+    document.getElementById('slot2-sub').textContent = isSlot2Active ? 'Sedang aktif' : 'Ketuk untuk pindah (5d)';
     document.getElementById('slot2-avatar').innerHTML = slots.slot2.avatar_data
       ? `<img src="${slots.slot2.avatar_data}" class="w-full h-full object-cover" />`
       : getInitials(name2);
@@ -1065,12 +1163,27 @@ async function handleProfileAvatarChange(e) {
   reader.readAsDataURL(file);
 }
 
-async function startSupabaseRealtimeAndLoad() {
+async function startSupabaseRealtimeAndLoad(opts = {}) {
+  const {
+    chatSkeletonSec = DURATION_EXISTING_LOGIN_MESSAGES_SEC,
+    chatSkeletonLabel = 'Memuat pesan...',
+    skipSkeleton = false
+  } = opts;
+
+  if (!skipSkeleton) {
+    runChatSkeletonDuration(chatSkeletonSec, chatSkeletonLabel);
+  }
+
   await Promise.all([
     fetchUsers(),
-    fetchMessages(),
+    fetchMessages({ renderImmediately: false }),
     fetchStatuses()
   ]);
+
+  if (skipSkeleton) {
+    renderChatList(searchInput.value.trim().toLowerCase());
+  }
+
   loadCustomGroups();
   broadcastOnlinePresence();
 
@@ -1127,7 +1240,7 @@ async function fetchUsers() {
   document.getElementById('total-contacts-label').textContent = state.users.length;
 }
 
-async function fetchMessages() {
+async function fetchMessages(options = { renderImmediately: true }) {
   const { data } = await sbClient
     .from('halo_messages')
     .select('*')
@@ -1135,7 +1248,9 @@ async function fetchMessages() {
 
   state.messages = data || [];
   syncBlockAndPresenceFromMessages();
-  renderChatList(searchInput.value.trim().toLowerCase());
+  if (options.renderImmediately !== false) {
+    renderChatList(searchInput.value.trim().toLowerCase());
+  }
 }
 
 async function fetchStatuses() {
@@ -1230,7 +1345,6 @@ async function toggleBlockContact(contactName) {
   );
 }
 
-// Hapus Pesan = menyembunyikan kontak dari daftar chat (tidak menghapus pesan di DB)
 function hideContactThread(contactName) {
   if (!state.hiddenThreads.includes(contactName)) {
     state.hiddenThreads.push(contactName);
@@ -1253,6 +1367,8 @@ function hideContactThread(contactName) {
 }
 
 function renderChatList(filterQuery = '') {
+  if (state.isSkeletonLoading) return;
+
   const myName = getMyName();
   const emptyState = document.getElementById('empty-chat-state');
   const container = document.getElementById('chat-list-container');
@@ -1411,7 +1527,6 @@ function ensureRoomTrashAndReplyUI() {
 
   syncTrashButtonVisibility();
 
-  // Subtitle status online / terakhir dilihat di header room
   const contactNameEl = document.getElementById('room-contact-name');
   if (contactNameEl && !document.getElementById('room-contact-status')) {
     const statusEl = document.createElement('p');
@@ -1420,7 +1535,6 @@ function ensureRoomTrashAndReplyUI() {
     contactNameEl.parentNode.appendChild(statusEl);
   }
 
-  // Bar preview balasan di atas form input
   const formEl = roomView.querySelector('form[onsubmit*="sendRoomMessage"]');
   if (formEl && !document.getElementById('room-reply-preview-bar')) {
     const replyBar = document.createElement('div');
@@ -1438,7 +1552,6 @@ function ensureRoomTrashAndReplyUI() {
     formEl.parentNode.insertBefore(replyBar, formEl);
   }
 
-  // Kartu blokir di TENGAH room chat saat diblokir oleh lawan bicara
   const container = document.getElementById('room-messages-container');
   if (container && !document.getElementById('room-blocked-center-card')) {
     const centerCard = document.createElement('div');
