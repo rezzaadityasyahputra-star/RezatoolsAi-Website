@@ -285,22 +285,93 @@
   <div id="onboarding-overlay" class="fixed inset-0 z-50 flex justify-center bg-slate-100 dark:bg-slate-950 transition-opacity duration-500">
     <div class="w-full max-w-[450px] min-h-screen bg-white dark:bg-slate-900 shadow-2xl flex flex-col justify-between p-6 relative overflow-hidden">
 
-      <!-- STEP 0: INTRO LOGO HALO+ -->
-      <div id="step-intro" class="flex-1 flex flex-col items-center justify-center text-center animate-enter">
-        <div class="animate-logo-pulse w-24 h-24 rounded-3xl bg-gradient-to-br from-blue-600 to-sky-500 flex items-center justify-center text-white shadow-xl shadow-blue-500/30 mb-5">
-          <svg class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-            <path d="M12 8v6M9 11h6"/>
-          </svg>
+      <!-- STEP 0: INTRO WELCOME HALO+ (ALA SCREENSHOT + 3 BAHASA) -->
+      <div id="step-intro" class="flex-1 flex flex-col items-center justify-between py-4 text-center animate-enter">
+        <div class="w-full flex justify-end">
+          <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            Halo+
+          </span>
         </div>
-        <div class="flex items-baseline justify-center">
-          <span class="font-display font-extrabold text-[40px] tracking-tight text-slate-900 dark:text-white leading-none">Halo</span>
-          <span class="font-display font-extrabold text-[42px] text-blue-600 dark:text-sky-400 leading-none ml-0.5">+</span>
+
+        <div class="flex flex-col items-center my-auto w-full">
+          <div class="animate-float relative w-44 h-44 flex items-center justify-center mb-5 select-none">
+            <svg class="w-40 h-40" viewBox="0 0 180 180" fill="none">
+              <path d="M28 52C28 39.85 37.85 30 50 30H94C106.15 30 116 39.85 116 52V78C116 90.15 106.15 100 94 100H52L34 114V96.5C30.35 92.5 28 85.5 28 78V52Z" fill="#FEF3E2" stroke="#16A34A" stroke-width="3"/>
+              <path d="M46 53C46 51.9 46.9 51 48 51H53C53.6 51 54.1 51.4 54.2 52L55.3 56.8C55.4 57.3 55.2 57.9 54.8 58.2L52.3 60.2C53.7 63.1 56.1 65.5 59 66.9L61 64.4C61.3 64 61.9 63.8 62.4 63.9L67.2 65C67.8 65.1 68.2 65.6 68.2 66.2V71.2C68.2 72.3 67.3 73.2 66.2 73.2C54.9 73.2 46 64.3 46 53Z" fill="#16A34A"/>
+
+              <circle cx="122" cy="48" r="24" fill="#A3E635" stroke="#15803D" stroke-width="3"/>
+              <ellipse cx="122" cy="48" rx="10" ry="24" stroke="#15803D" stroke-width="2.4"/>
+              <line x1="98" y1="48" x2="146" y2="48" stroke="#15803D" stroke-width="2.4"/>
+              <path d="M103 34C110 38 134 38 141 34" stroke="#15803D" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M103 62C110 58 134 58 141 62" stroke="#15803D" stroke-width="2.2" stroke-linecap="round"/>
+
+              <path d="M64 78C64 66.95 72.95 58 84 58H132C143.05 58 152 66.95 152 78V104C152 115.05 143.05 124 132 124H122L134 138L108 124H84C72.95 124 64 115.05 64 104V78Z" fill="#DCFCE7" stroke="#16A34A" stroke-width="3"/>
+              <line x1="86" y1="84" x2="130" y2="84" stroke="#15803D" stroke-width="3" stroke-linecap="round"/>
+              <line x1="86" y1="97" x2="118" y2="97" stroke="#15803D" stroke-width="3" stroke-linecap="round"/>
+
+              <path d="M52 126C52 121.5 55.8 118 60.2 118C62.8 118 65.2 119.2 66.6 121.2C68 119.2 70.4 118 73 118C77.4 118 81.2 121.5 81.2 126C81.2 133.2 66.6 142 66.6 142C66.6 142 52 133.2 52 126Z" fill="#10B981" stroke="#065F46" stroke-width="2.5"/>
+
+              <rect x="106" y="120" width="26" height="22" rx="5" fill="#34D399" stroke="#065F46" stroke-width="2.8"/>
+              <path d="M112 120V113C112 109.1 115.1 106 119 106C122.9 106 126 109.1 126 113V120" stroke="#065F46" stroke-width="2.8" stroke-linecap="round"/>
+              <circle cx="119" cy="130" r="2.3" fill="#065F46"/>
+            </svg>
+          </div>
+
+          <h1 id="intro-welcome-title" class="font-display font-extrabold text-[22px] text-slate-900 dark:text-white leading-snug">
+            Selamat datang di Halo+
+          </h1>
+
+          <p id="intro-legal-text" class="text-[12.5px] text-slate-500 dark:text-slate-400 mt-2.5 max-w-[310px] leading-relaxed">
+            Silakan baca
+            <button type="button" onclick="openIntroLegalModal('privacy')" class="font-semibold text-blue-600 dark:text-sky-400 hover:underline">
+              Kebijakan Privasi
+            </button>
+            kami. Ketuk
+            <span id="intro-cta-quote" class="font-semibold text-slate-700 dark:text-slate-200">"Setuju dan lanjutkan"</span>
+            untuk menerima
+            <button type="button" onclick="openIntroLegalModal('terms')" class="font-semibold text-blue-600 dark:text-sky-400 hover:underline">
+              Ketentuan Layanan
+            </button>
+            kami.
+          </p>
+
+          <div class="relative mt-5 inline-flex flex-col items-center">
+            <button id="intro-lang-btn" type="button" onclick="toggleIntroLangMenu(event)"
+              class="ripple-btn inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-[13px] font-semibold transition-all">
+              <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="2" y1="12" x2="22" y2="12"/>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
+              <span id="intro-lang-label">Bahasa Indonesia</span>
+              <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+
+            <div id="intro-lang-menu" class="hidden absolute top-11 w-48 rounded-2xl bg-white dark:bg-slate-800 shadow-xl border border-slate-100 dark:border-slate-700 py-1.5 z-30 text-left">
+              <button type="button" onclick="selectIntroLanguage('id')"
+                class="w-full px-3.5 py-2 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center justify-between">
+                <span>Bahasa Indonesia</span>
+                <span id="lang-check-id" class="text-emerald-600 font-bold">✓</span>
+              </button>
+              <button type="button" onclick="selectIntroLanguage('ms')"
+                class="w-full px-3.5 py-2 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center justify-between">
+                <span>Bahasa Malaysia</span>
+                <span id="lang-check-ms" class="text-emerald-600 font-bold hidden">✓</span>
+              </button>
+              <button type="button" onclick="selectIntroLanguage('en')"
+                class="w-full px-3.5 py-2 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700/70 flex items-center justify-between">
+                <span>English</span>
+                <span id="lang-check-en" class="text-emerald-600 font-bold hidden">✓</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <p class="text-[13.5px] text-slate-500 dark:text-slate-400 mt-2">Pesan Instan Real-Time • Foto, Video & Status</p>
-        <button type="button" onclick="showAuthStep()"
-          class="mt-8 text-[12px] font-semibold text-blue-600 dark:text-sky-400 hover:underline">
-          Lanjutkan →
+
+        <button id="intro-agree-btn" type="button" onclick="showAuthStep()"
+          class="ripple-btn btn-green-primary w-full py-3 rounded-full text-white font-bold text-[14px]">
+          Setuju dan lanjutkan
         </button>
       </div>
 
@@ -574,7 +645,6 @@
             </button>
           </div>
 
-          <!-- Skeleton Shimmer Muat Pesan Akun Sudah Login (3 detik) / Beralih Akun (5 detik) -->
           <div id="chat-skeleton-loader" class="hidden space-y-2.5 py-1">
             <div class="flex items-center justify-between px-1">
               <span id="chat-skeleton-label" class="text-[11.5px] font-semibold text-blue-600 dark:text-sky-400">Memuat pesan...</span>
