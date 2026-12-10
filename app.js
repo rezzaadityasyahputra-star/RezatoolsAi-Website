@@ -16,7 +16,8 @@ const STORAGE_KEYS = {
   CUSTOM_GROUPS: 'haloplus_groups_v1',
   ACCOUNT_SLOTS: 'haloplus_account_slots_v1',
   BLOCKED_CONTACTS: 'haloplus_blocked_v1',
-  HIDDEN_THREADS: 'haloplus_hidden_threads_v1'
+  HIDDEN_THREADS: 'haloplus_hidden_threads_v1',
+  INTRO_LANG: 'haloplus_intro_lang'
 };
 
 // State Aplikasi
@@ -62,6 +63,131 @@ const searchInput = document.getElementById('global-search-input');
 const clearSearchBtn = document.getElementById('clear-search-btn');
 
 const defaultMenuDropdownHTML = menuDropdown ? menuDropdown.innerHTML : '';
+
+// ================= BAHASA INTRO (INDONESIA, MALAYSIA, ENGLISH) =================
+const INTRO_LANGUAGES = {
+  id: {
+    pickerLabel: 'Bahasa Indonesia',
+    welcome: 'Selamat datang di Halo+',
+    beforePrivacy: 'Silakan baca ',
+    privacy: 'Kebijakan Privasi',
+    middle: ' kami. Ketuk ',
+    afterQuote: ' untuk menerima ',
+    terms: 'Ketentuan Layanan',
+    end: ' kami.',
+    cta: 'Setuju dan lanjutkan',
+    privacyTitle: 'Kebijakan Privasi Halo+',
+    privacyBody: 'Halo+ menyimpan data akun, pesan, dan status secara real-time untuk kelancaran komunikasi antar pengguna. Gunakan akun secara bijak dan jaga kerahasiaan kata sandimu.',
+    termsTitle: 'Ketentuan Layanan Halo+',
+    termsBody: 'Dengan menekan tombol setuju dan melanjutkan, kamu menyetujui penggunaan fitur pesan instan, status, dan grup di Halo+ sesuai aturan komunitas yang berlaku.'
+  },
+  ms: {
+    pickerLabel: 'Bahasa Malaysia',
+    welcome: 'Selamat datang ke Halo+',
+    beforePrivacy: 'Sila baca ',
+    privacy: 'Dasar Privasi',
+    middle: ' kami. Ketik ',
+    afterQuote: ' untuk menerima ',
+    terms: 'Syarat Perkhidmatan',
+    end: ' kami.',
+    cta: 'Setuju dan teruskan',
+    privacyTitle: 'Dasar Privasi Halo+',
+    privacyBody: 'Halo+ menyimpan data akaun, mesej, dan status secara masa nyata untuk kelancaran komunikasi sesama pengguna. Gunakan akaun dengan bijak dan jaga kerahsiaan kata laluan anda.',
+    termsTitle: 'Syarat Perkhidmatan Halo+',
+    termsBody: 'Dengan menekan butang setuju dan teruskan, anda bersetuju menggunakan ciri pemesejan segera, status, dan kumpulan di Halo+ mengikut peraturan komuniti yang ditetapkan.'
+  },
+  en: {
+    pickerLabel: 'English',
+    welcome: 'Welcome to Halo+',
+    beforePrivacy: 'Read our ',
+    privacy: 'Privacy Policy',
+    middle: '. Tap ',
+    afterQuote: ' to accept the ',
+    terms: 'Terms of Service',
+    end: '.',
+    cta: 'Agree and continue',
+    privacyTitle: 'Halo+ Privacy Policy',
+    privacyBody: 'Halo+ stores account data, messages, and statuses in real time to keep communication smooth across users. Please use your account responsibly and keep your password safe.',
+    termsTitle: 'Halo+ Terms of Service',
+    termsBody: 'By tapping agree and continue, you agree to use Halo+ instant messaging, status, and group features in accordance with applicable community guidelines.'
+  }
+};
+
+let currentIntroLang = localStorage.getItem(STORAGE_KEYS.INTRO_LANG) || 'id';
+
+function applyIntroLanguage(langCode) {
+  const dict = INTRO_LANGUAGES[langCode] || INTRO_LANGUAGES.id;
+  currentIntroLang = INTRO_LANGUAGES[langCode] ? langCode : 'id';
+  localStorage.setItem(STORAGE_KEYS.INTRO_LANG, currentIntroLang);
+
+  const labelEl = document.getElementById('intro-lang-label');
+  const titleEl = document.getElementById('intro-welcome-title');
+  const legalEl = document.getElementById('intro-legal-text');
+  const agreeBtn = document.getElementById('intro-agree-btn');
+
+  if (labelEl) labelEl.textContent = dict.pickerLabel;
+  if (titleEl) titleEl.textContent = dict.welcome;
+  if (agreeBtn) agreeBtn.textContent = dict.cta;
+
+  if (legalEl) {
+    legalEl.innerHTML =
+      `${escapeHTML(dict.beforePrivacy)}` +
+      `<button type="button" onclick="openIntroLegalModal('privacy')" class="font-semibold text-blue-600 dark:text-sky-400 hover:underline">${escapeHTML(dict.privacy)}</button>` +
+      `${escapeHTML(dict.middle)}` +
+      `<span class="font-semibold text-slate-700 dark:text-slate-200">"${escapeHTML(dict.cta)}"</span>` +
+      `${escapeHTML(dict.afterQuote)}` +
+      `<button type="button" onclick="openIntroLegalModal('terms')" class="font-semibold text-blue-600 dark:text-sky-400 hover:underline">${escapeHTML(dict.terms)}</button>` +
+      `${escapeHTML(dict.end)}`;
+  }
+
+  ['id', 'ms', 'en'].forEach(code => {
+    const chk = document.getElementById(`lang-check-${code}`);
+    if (chk) {
+      if (code === currentIntroLang) chk.classList.remove('hidden');
+      else chk.classList.add('hidden');
+    }
+  });
+}
+
+function toggleIntroLangMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('intro-lang-menu');
+  if (!menu) return;
+  menu.classList.toggle('hidden');
+}
+
+function selectIntroLanguage(langCode) {
+  applyIntroLanguage(langCode);
+  const menu = document.getElementById('intro-lang-menu');
+  if (menu) menu.classList.add('hidden');
+}
+
+function openIntroLegalModal(type) {
+  const dict = INTRO_LANGUAGES[currentIntroLang] || INTRO_LANGUAGES.id;
+  if (type === 'privacy') {
+    openModal(dict.privacyTitle, `
+      <p class="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+        ${escapeHTML(dict.privacyBody)}
+      </p>
+    `);
+  } else {
+    openModal(dict.termsTitle, `
+      <p class="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+        ${escapeHTML(dict.termsBody)}
+      </p>
+    `);
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('intro-lang-menu');
+  const btn = document.getElementById('intro-lang-btn');
+  if (menu && !menu.classList.contains('hidden')) {
+    if (!menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+      menu.classList.add('hidden');
+    }
+  }
+});
 
 // ================= SHIMMER SKELETON CONTROLLER (3s / 5s / 7s) =================
 let messageSkeletonTimer = null;
@@ -704,18 +830,13 @@ function initOnboardingFlow() {
     }
   }
 
+  clearTimeout(introTimer);
+  applyIntroLanguage(currentIntroLang);
   overlay.classList.remove('hidden');
   document.getElementById('step-intro').classList.remove('hidden');
   document.getElementById('step-auth').classList.add('hidden');
   document.getElementById('step-profile-setup').classList.add('hidden');
   document.getElementById('step-loading').classList.add('hidden');
-
-  clearTimeout(introTimer);
-  introTimer = setTimeout(() => {
-    if (!document.getElementById('step-intro').classList.contains('hidden')) {
-      showAuthStep();
-    }
-  }, 1800);
 }
 
 function showAuthStep(fromSlot2 = false) {
